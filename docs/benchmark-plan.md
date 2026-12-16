@@ -404,10 +404,15 @@ Decisions taken are in section 10.
 | Trusted hosts | Enforced in production. Hosts listed by hand. | Enforced in production. Replaced with a wildcard for the benchmark. |
 | Reference app | Laravel's benchmark repo pins 0.1.0. Ported to 0.3.0 by hand. | Pins v0.1.1. Ported to v0.3.0 by hand. |
 
+### Since the table above
+
+- `run.sh` repeats passes and reports the median with the spread. Eight workloads now run at `n=1000`.
+- Each run records its own manifest, and `bench/publish.py` carries it to the site.
+- The current numbers are the run files in `site/data/runs/`, shown on the site's Results page. The table above is the first twelve-workload pass and is kept for the record.
+
 ### Not done yet
 
-- Peak-throughput ramp, repeats and variance. `run.sh` does one fixed-rate pass.
-- A larger `n` per workload, chosen so the work outweighs the request overhead.
-- Environment manifest stored with each result.
-- A Linux host for publishable numbers.
+- Peak-throughput ramp.
+- Reporting each workload net of the target's ping time.
+- A quiet host for publishable numbers.
 - Writes: `ExperimentA.inserts` and `ExperimentA.updates`.
