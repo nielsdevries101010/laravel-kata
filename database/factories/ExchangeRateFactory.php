@@ -3,10 +3,11 @@
 namespace Database\Factories;
 
 use App\Models\Currency;
+use App\Models\ExchangeRate;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\ExchangeRate>
+ * @extends Factory<ExchangeRate>
  */
 class ExchangeRateFactory extends Factory
 {

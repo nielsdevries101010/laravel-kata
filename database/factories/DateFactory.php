@@ -2,10 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Models\Date;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Date>
+ * @extends Factory<Date>
  */
 class DateFactory extends Factory
 {

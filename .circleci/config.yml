@@ -5,8 +5,8 @@ version: 2.1
 defaults: &defaults
   resource_class: large
   docker:
-    - image: cimg/php:8.3-node
-    - image: cimg/mysql:8.0
+    - image: cimg/php:8.5-node
+    - image: cimg/mysql:8.4
       environment:
         MYSQL_DATABASE: "laravel"
         MYSQL_ALLOW_EMPTY_PASSWORD: 1
@@ -71,7 +71,7 @@ commands:
       - run:
           name: Installing PHP pcov
           command: |
-            sudo pecl install pcov-1.0.7
+            sudo pecl install pcov
 
   setup-mysql:
     steps:

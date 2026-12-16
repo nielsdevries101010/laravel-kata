@@ -712,7 +712,7 @@ class KataRunner
     protected function profile(ReflectionMethod $reflectionMethod): array
     {
         $className = $reflectionMethod->class;
-        /** @var \App\KataChallenge $instance */
+        /** @var KataChallenge $instance */
         $instance = app()->make($className);
         $methodName = $reflectionMethod->name;
 

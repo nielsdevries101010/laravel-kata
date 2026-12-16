@@ -2,6 +2,7 @@
 
 namespace Larawell\LaravelPlus\Console\Commands\Traits;
 
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 
 trait SmartChoice
@@ -55,7 +56,7 @@ trait SmartChoice
             ? $question
             : sprintf('%s (%d)', $question, count($chosen));
 
-        /** @var \Illuminate\Console\Command $this */
+        /** @var Command $this */
         $choice = $this->choice($displayQuestion, $displayChoices);
         if (empty($choice)) {
             $this->warn('Nothing selected');

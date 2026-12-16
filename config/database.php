@@ -1,5 +1,7 @@
 <?php
 
+use Pdo\Mysql;
+
 $mysqlHost = str_ends_with($_SERVER['PHP_SELF'] ?? '', 'tinker.phar') ? '127.0.0.1' : env('DB_HOST', '');
 
 return [
@@ -59,7 +61,7 @@ return [
             'strict' => true,
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
                 PDO::ATTR_EMULATE_PREPARES => true, // This is required for the upsertPrototype method
             ]) : [],
         ],
@@ -79,7 +81,7 @@ return [
             'strict' => true,
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 

@@ -10,6 +10,7 @@ use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\Console\Helper\ProgressBar;
 
 class BlogsSeeder extends ModelSeeder
 {
@@ -137,7 +138,7 @@ class BlogsSeeder extends ModelSeeder
     {
         $maxUserBlogs = config('laravel-kata.dummy-data.max-user-blogs');
 
-        /** @var \Symfony\Component\Console\Helper\ProgressBar $bar */
+        /** @var ProgressBar $bar */
         $bar = $this->command->getOutput()->createProgressBar(User::count());
         User::all()->chunk(100)->each(function (Collection $users) use ($maxUserBlogs, $bar) {
             $blogs = BlogCollection::make();

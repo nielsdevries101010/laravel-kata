@@ -5,7 +5,7 @@ use App\Models\User;
 
 function scopeSmartCollectionTestMakeUsers(int $count): UserCollection
 {
-    /** @var App\Collections\UserCollection $users */
+    /** @var UserCollection $users */
     $users = User::factory($count)->make();
     $users->map(function (User $user, int $index) {
         $user->email = sprintf('user-%d@test.com', $index);
@@ -37,7 +37,7 @@ it('can upsert existing records', function (int $count) {
     $userCount = User::where('email', 'LIKE', 'user-%@test.com')->count();
     expect($userCount)->toBe($count);
 
-    /** @var App\Collections\UserCollection $newUsers */
+    /** @var UserCollection $newUsers */
     $newUsers = User::where('email', 'LIKE', 'user-%@test.com')->get();
 
     // Update email address for all new

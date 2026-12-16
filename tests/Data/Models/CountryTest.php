@@ -4,7 +4,7 @@ use App\Enums\CountryCode;
 use App\Models\Country;
 
 it('can get exchange rates aggregates', function (CountryCode $countryCode) {
-    /** @var \App\Models\Country $country */
+    /** @var Country $country */
     $country = Country::firstWhere('code', $countryCode);
     $country->setExchangeRatesAggregates();
 

@@ -4,8 +4,8 @@ namespace App\Challenges\B;
 
 use App\Challenges\A\Concurrent as AConcurrent;
 use App\Models\ExperimentARecord;
-use Doctrine\Common\Cache\Psr6\InvalidArgument;
 use Illuminate\Support\Facades\Concurrency;
+use InvalidArgumentException;
 
 class Concurrent extends AConcurrent
 {
@@ -48,7 +48,7 @@ class Concurrent extends AConcurrent
     private function sequentialVsForkUpsertsByDriver(int $iteration, string $driver): string
     {
         if (! in_array($driver, ['sync', 'fork', 'process'])) {
-            throw new InvalidArgument(sprintf('Invalid driver: %s', $driver));
+            throw new InvalidArgumentException(sprintf('Invalid driver: %s', $driver));
         }
 
         ExperimentARecord::truncate();

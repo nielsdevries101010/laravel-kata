@@ -2,6 +2,7 @@
 
 namespace Database\Seeders\Models;
 
+use App\Collections\UserCollection;
 use App\Models\User;
 
 class UsersSeeder extends ModelSeeder
@@ -21,7 +22,7 @@ class UsersSeeder extends ModelSeeder
             ])->save();
         }
 
-        /** @var \App\Collections\UserCollection $users */
+        /** @var UserCollection $users */
         $users = User::factory($maxUsers - 1)
             ->make();
 

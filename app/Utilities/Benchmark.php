@@ -6,6 +6,7 @@ use App\Exceptions\BenchmarkProfileException;
 use Closure;
 use ErrorException;
 use Illuminate\Support\Benchmark as SupportBenchmark;
+use Illuminate\Support\Facades\File;
 
 class Benchmark extends SupportBenchmark
 {
@@ -119,6 +120,10 @@ class Benchmark extends SupportBenchmark
 
         // Might want to save the static file for debugging...
         $tempFilePath = storage_path('logs/xdebug');
+
+        // The directory is git-ignored, and Xdebug segfaults when asked to trace into a missing one
+        File::ensureDirectoryExists($tempFilePath);
+
         $tempFilePath = sprintf('%s/%s.xt', $tempFilePath, uniqid('xdt-', true));
 
         try {

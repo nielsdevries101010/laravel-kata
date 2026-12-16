@@ -54,20 +54,28 @@ fi
 
 echo "Running in local"
 
-# Install dependencies
-./vendor/bin/sail composer install
+# Fresh clone: Sail lives in vendor, so bootstrap it with a throwaway composer container
+if [ ! -f "$PATH_TO_REPO/vendor/bin/sail" ]; then
+    docker run --rm -u "$(id -u):$(id -g)" -v "$PATH_TO_REPO:/app" -w /app \
+        composer:2 composer install --ignore-platform-reqs --no-scripts
+fi
 
 # Launch sail environment
 ./vendor/bin/sail down --rmi local -v
 ./vendor/bin/sail up -d --build
 
-# Give mysql some time
-echo "Sleeping for 9 seconds to give MySQL some time..."
-sleep 9
+# Install dependencies
+./vendor/bin/sail composer install
 
-docker exec -it kata-mysql mysql -uroot -p$DB_ROOT_PASSWORD -e "DROP DATABASE IF EXISTS $DB_DATABASE; CREATE DATABASE $DB_DATABASE;"
-docker exec -it kata-mysql mysql -uroot -p$DB_ROOT_PASSWORD -e "DROP DATABASE IF EXISTS $DB_TEST_DATABASE; CREATE DATABASE $DB_TEST_DATABASE;"
-docker exec -it kata-mysql mysql -uroot -p$DB_ROOT_PASSWORD -e "GRANT ALL PRIVILEGES ON *.* TO '$DB_USERNAME'@'%'; FLUSH PRIVILEGES;"
+# Wait for MySQL over TCP (the init-time server only listens on the socket)
+echo "Waiting for MySQL..."
+until docker exec kata-mysql mysql -h127.0.0.1 -uroot -p$DB_ROOT_PASSWORD -e "SELECT 1" >/dev/null 2>&1; do
+    sleep 1
+done
+
+docker exec kata-mysql mysql -uroot -p$DB_ROOT_PASSWORD -e "DROP DATABASE IF EXISTS $DB_DATABASE; CREATE DATABASE $DB_DATABASE;"
+docker exec kata-mysql mysql -uroot -p$DB_ROOT_PASSWORD -e "DROP DATABASE IF EXISTS $DB_TEST_DATABASE; CREATE DATABASE $DB_TEST_DATABASE;"
+docker exec kata-mysql mysql -uroot -p$DB_ROOT_PASSWORD -e "GRANT ALL PRIVILEGES ON *.* TO '$DB_USERNAME'@'%'; FLUSH PRIVILEGES;"
 
 ./vendor/bin/sail artisan migrate:fresh --seed --force --no-interaction
 ./vendor/bin/sail artisan migrate:fresh --env=testing --database=$DB_TEST_DATABASE --seed --force --no-interaction

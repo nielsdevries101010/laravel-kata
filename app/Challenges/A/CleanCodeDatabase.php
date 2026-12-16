@@ -19,7 +19,7 @@ class CleanCodeDatabase extends KataChallenge
     {
         $iteration = $iteration > 100 ? 100 : $iteration;
 
-        /** @var \Domain\CleanCode\Controllers\ProductController $productController */
+        /** @var ProductController $productController */
         $productController = app()->make(ProductController::class);
 
         $sum = 0;

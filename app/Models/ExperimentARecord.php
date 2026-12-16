@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
-use Doctrine\Common\Cache\Psr6\InvalidArgument;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class ExperimentARecord extends Model
 {
@@ -53,7 +53,7 @@ class ExperimentARecord extends Model
         }
 
         if (empty($uniqueFields)) {
-            throw new InvalidArgument('Unique fields must be provided');
+            throw new InvalidArgumentException('Unique fields must be provided');
         }
 
         $now = now();
@@ -63,12 +63,12 @@ class ExperimentARecord extends Model
         foreach ($values as &$value) {
             $missingUniqueFields = array_diff_key(array_flip($uniqueFields), $value);
             if (! empty($missingUniqueFields)) {
-                throw new InvalidArgument(sprintf('Expected unique field/s %s missing', implode(', ', array_keys($missingUniqueFields))));
+                throw new InvalidArgumentException(sprintf('Expected unique field/s %s missing', implode(', ', array_keys($missingUniqueFields))));
             }
 
             $missingUpdateFields = array_diff_key(array_flip($updateFields), $value);
             if (! empty($missingUpdateFields)) {
-                throw new InvalidArgument(sprintf('Expected update field/s %s missing', implode(', ', array_keys($missingUpdateFields))));
+                throw new InvalidArgumentException(sprintf('Expected update field/s %s missing', implode(', ', array_keys($missingUpdateFields))));
             }
 
             $valueUniqueFields = array_map(fn ($field) => "'{$value[$field]}'", $uniqueFields);

@@ -2,7 +2,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "prepare": "husky install",
+        "prepare": "husky",
         "bump": "./bin/bump.sh",
         "test": "./bin/test.sh",
         "restart": "./bin/restart.sh",

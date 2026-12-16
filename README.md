@@ -28,8 +28,13 @@ The greatest collection of the worst code.
 npm i
 npm run restart
 
-./vendor/bin/sail kata:run
+./vendor/bin/sail artisan kata:run
+./vendor/bin/sail test --parallel
 ```
+
+The app is served on port 80. Set `APP_PORT` in `.env` to use another port.
+
+The Percona PMM container is opt-in: `docker compose --profile monitoring up -d`.
 
 ## Sample challenge
 Calculate the value of pi.
