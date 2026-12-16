@@ -1,0 +1,99 @@
+{
+    "contract": "GET {base}/api/bench/{workload}/{variant}?n={n} -> 200 {\"output\": <expected>}; invalid or missing n -> 422; unknown workload or variant -> 404",
+    "variants": [
+        "a",
+        "b"
+    ],
+    "workloads": {
+        "Bench.ping": {
+            "n": [
+                1
+            ],
+            "expected": {
+                "1": "pong"
+            }
+        },
+        "MySql.orVersusIn": {
+            "n": [
+                1,
+                10,
+                100,
+                1000
+            ],
+            "expected": {
+                "1": [
+                    {
+                        "code": "AED",
+                        "rate": "0.279187"
+                    }
+                ],
+                "10": [
+                    {
+                        "code": "AED",
+                        "rate": "0.279202"
+                    },
+                    {
+                        "code": "GBP",
+                        "rate": "0.837605"
+                    },
+                    {
+                        "code": "USD",
+                        "rate": "1.116778"
+                    },
+                    {
+                        "code": "ZAR",
+                        "rate": "1.395972"
+                    }
+                ],
+                "100": [
+                    {
+                        "code": "AED",
+                        "rate": "0.279360"
+                    },
+                    {
+                        "code": "GBP",
+                        "rate": "0.838080"
+                    },
+                    {
+                        "code": "USD",
+                        "rate": "1.117440"
+                    },
+                    {
+                        "code": "ZAR",
+                        "rate": "1.396800"
+                    }
+                ],
+                "1000": [
+                    {
+                        "code": "AED",
+                        "rate": "0.280980"
+                    },
+                    {
+                        "code": "GBP",
+                        "rate": "0.842940"
+                    },
+                    {
+                        "code": "USD",
+                        "rate": "1.123920"
+                    },
+                    {
+                        "code": "ZAR",
+                        "rate": "1.404900"
+                    }
+                ]
+            }
+        },
+        "Eloquent.eagerLoading": {
+            "n": [
+                1,
+                10,
+                100
+            ],
+            "expected": {
+                "1": 10,
+                "10": 100,
+                "100": 1000
+            }
+        }
+    }
+}

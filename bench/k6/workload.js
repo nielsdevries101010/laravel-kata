@@ -1,0 +1,47 @@
+import http from 'k6/http';
+import { check } from 'k6';
+
+// One workload/variant on one target at a fixed arrival rate.
+// Open model (constant-arrival-rate), so slow responses do not hide latency (coordinated omission).
+const { TARGET, BASE_URL, WORKLOAD, VARIANT, N = '100', RATE = '50', DURATION = '20s' } = __ENV;
+const url = `${BASE_URL}/api/bench/${WORKLOAD}/${VARIANT}?n=${N}`;
+const params = { headers: { Accept: 'application/json', 'Accept-Encoding': 'identity' } };
+
+export const options = {
+    scenarios: {
+        steady: {
+            executor: 'constant-arrival-rate',
+            rate: Number(RATE),
+            timeUnit: '1s',
+            duration: DURATION,
+            preAllocatedVUs: 50,
+            maxVUs: 500,
+        },
+    },
+    summaryTrendStats: ['med', 'p(95)', 'p(99)', 'max'],
+};
+
+export default function () {
+    check(http.get(url, params), { ok: (response) => response.status === 200 });
+}
+
+export function handleSummary(data) {
+    const metric = (name) => data.metrics[name]?.values ?? {};
+    const duration = metric('http_req_duration');
+
+    return {
+        stdout: JSON.stringify({
+            target: TARGET,
+            workload: WORKLOAD,
+            variant: VARIANT,
+            n: Number(N),
+            rate_target: Number(RATE),
+            rate_achieved: Number((metric('http_reqs').rate ?? 0).toFixed(1)),
+            failed_pct: Number(((metric('http_req_failed').rate ?? 0) * 100).toFixed(2)),
+            dropped: metric('dropped_iterations').count ?? 0,
+            p50_ms: Number((duration.med ?? 0).toFixed(2)),
+            p95_ms: Number((duration['p(95)'] ?? 0).toFixed(2)),
+            p99_ms: Number((duration['p(99)'] ?? 0).toFixed(2)),
+        }) + '\n',
+    };
+}

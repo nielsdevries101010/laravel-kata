@@ -1,0 +1,31 @@
+# Laravel Go benchmark target, see docs/benchmark-plan.md
+#   docker compose -f bench/compose.go.yml up -d --build
+#   python3 bench/verify.py http://localhost:8104
+name: kata-bench
+
+services:
+  go:
+    container_name: kata-bench-go
+    build:
+      context: ../runtimes/go
+    ports:
+      - "8104:8000"
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:8104
+      LOG_LEVEL: warning
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8000"
+      DATABASE_URL: mysql://sail:password@mysql:3306/bench
+      DB_MAX_CONNECTIONS: "20"
+      CACHE_STORE: memory
+      GOMAXPROCS: "1"
+    cpus: 1
+    mem_limit: 1g
+    networks:
+      - laravel-kata_sail
+
+networks:
+  laravel-kata_sail:
+    external: true

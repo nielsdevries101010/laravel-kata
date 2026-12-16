@@ -5,9 +5,9 @@ namespace App\Challenges\Modules;
 use App\Enums\CurrencyCode;
 use App\Models\Currency;
 use App\Models\ExchangeRate;
-use Clockwork\Support\Laravel\Facade;
 use Exception;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Facade;
 
 class FxConversionModule extends Facade
 {

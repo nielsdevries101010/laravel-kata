@@ -1,0 +1,26 @@
+# Build context for bench/php/Dockerfile (context = repo root)
+.git
+.github
+.circleci
+.husky
+.idea
+.vscode
+.phpunit.cache
+.env
+.env.*
+vendor
+node_modules
+runtimes
+docs
+tests
+bootstrap/cache/*.php
+storage/logs
+storage/clockwork
+storage/app/laravel-kata
+storage/framework/testing
+storage/framework/cache/data
+storage/framework/sessions/*
+storage/framework/views/*
+public/build
+public/hot
+public/storage

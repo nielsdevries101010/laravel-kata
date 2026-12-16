@@ -1,0 +1,30 @@
+# Production PHP targets. Usage: docker compose -f bench/compose.php.yml up -d --build
+# Needs the dev stack's MySQL (container kata-mysql, database `bench`, see bench/seed.sh).
+name: kata-bench
+
+x-target: &target
+  init: true
+  cpus: 1
+  mem_limit: 1g
+  networks: [sail]
+
+services:
+  php-fpm:
+    <<: *target
+    container_name: kata-bench-php-fpm
+    image: kata-bench-php-fpm
+    build: { context: .., dockerfile: bench/php/Dockerfile, target: fpm }
+    ports: ['8101:8000']
+
+  php-octane:
+    <<: *target
+    container_name: kata-bench-php-octane
+    image: kata-bench-php-octane
+    build: { context: .., dockerfile: bench/php/Dockerfile, target: octane }
+    ports: ['8102:8000']
+    healthcheck: { disable: true } # no background requests during a run
+
+networks:
+  sail:
+    name: laravel-kata_sail
+    external: true

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BenchController;
 use App\KataRunner;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -97,3 +98,10 @@ Route::get('kata/{challenge}/run', function (Request $request, string $challenge
         'data' => $data,
     ]);
 });
+
+/**
+ * Cross-runtime benchmark contract (see bench/workloads.json)
+ *
+ * Not throttled: the api group allows 60 requests a minute, a load test sends far more
+ */
+Route::get('bench/{workload}/{variant}', BenchController::class)->withoutMiddleware('throttle:api');

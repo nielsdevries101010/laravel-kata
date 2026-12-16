@@ -1,0 +1,18 @@
+[package]
+name = "kata-bench-rust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+# Exact pin: the framework is a beta and results are only comparable per version.
+# No default features: this is an API-only app, so no Inertia and no MiniJinja views.
+laravel-rust = { version = "=0.3.0", default-features = false, features = ["database-mysql"] }
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+
+# Same release profile as laravel/laravel-framework-benchmarking-2026.
+[profile.release]
+lto = "thin"
+codegen-units = 1
