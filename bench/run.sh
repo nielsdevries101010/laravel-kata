@@ -18,6 +18,10 @@ for name, definition in json.load(open('bench/workloads.json'))['workloads'].ite
     print(name, definition.get('bench_n', 100), definition.get('bench_vus', '-'))")
 OUT="storage/app/laravel-kata/bench-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT"
+# What produced these numbers, recorded at run time and carried to the site by bench/publish.py
+DIRTY=$([ -n "$(git status --porcelain --untracked-files=no)" ] && echo true || echo false)
+printf '{"rate": %s, "duration": "%s", "started_at": "%s", "commit": "%s", "commit_dirty": %s}\n' \
+    "$RATE" "$DURATION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse --short HEAD)" "$DIRTY" > "$OUT/run.json"
 
 for target in "${TARGETS[@]}"; do
     name="${target%%=*}"

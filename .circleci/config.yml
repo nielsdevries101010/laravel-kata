@@ -142,14 +142,39 @@ jobs:
       - store_artifacts:
           path: storage/app/laravel-kata
 
-  deploy:
-    docker:
-      - image: alpine
+  # Cross-runtime benchmark (bench/). Builds the four targets with Docker, so it needs a machine
+  # executor. The run is published as an artifact under site-data/; to show it on the public site,
+  # download that file and commit it to site/data/runs/ in a reviewed pull request.
+  bench:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: large
     steps:
+      - checkout
       - run:
-          name: Deploy
+          name: Dev stack, migrated and seeded
+          command: ./bin/restart.sh
+      - run:
+          name: Pinned benchmark database
+          command: ./bench/seed.sh
+      - run:
+          name: Build and start the targets
           command: |
-            echo "Do deployment here"
+            docker compose -f bench/compose.php.yml up -d --build
+            docker compose -f bench/compose.rust.yml up -d --build
+            docker compose -f bench/compose.go.yml up -d --build
+      - run:
+          name: Gate and measure
+          command: ./bench/run.sh 50 15s
+      - run:
+          name: Publish the run for the site
+          command: |
+            python3 bench/publish.py "$(ls -d storage/app/laravel-kata/bench-* | tail -1)" \
+              --source circleci --kind smoke --out site-data
+      - store_artifacts:
+          path: site-data
+      - store_artifacts:
+          path: storage/app/laravel-kata
 
 workflows:
   lint-and-test:
@@ -159,11 +184,10 @@ workflows:
           context: "LaravelKata"
       - gains:
           context: "LaravelKata"
-      - deploy:
+      - bench:
           requires:
             - lint
             - test
-            - gains
           filters:
             branches:
-              only: master
+              only: main

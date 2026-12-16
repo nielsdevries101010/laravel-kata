@@ -1,0 +1,129 @@
+:root {
+    --vp-c-brand-1: #c2255c;
+    --vp-c-brand-2: #d6336c;
+    --vp-c-brand-3: #e64980;
+    --vp-c-brand-soft: rgba(214, 51, 108, 0.14);
+
+    --vp-home-hero-name-color: transparent;
+    --vp-home-hero-name-background: linear-gradient(120deg, #7950f2 0%, #d6336c 50%, #f76707 100%);
+
+    /* One colour per runtime, used only as a small marker next to its name */
+    --lw-php: #7950f2;
+    --lw-rust: #e8590c;
+    --lw-go: #0c8599;
+}
+
+.dark {
+    --vp-c-brand-1: #f783ac;
+    --vp-c-brand-2: #e64980;
+    --vp-c-brand-3: #d6336c;
+    --lw-php: #b197fc;
+    --lw-rust: #ff922b;
+    --lw-go: #3bc9db;
+}
+
+/* Results */
+.lw-run {
+    margin: 24px 0;
+}
+
+.lw-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.lw-badge {
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 999px;
+    padding: 2px 12px;
+    font-size: 13px;
+    line-height: 22px;
+    color: var(--vp-c-text-2);
+}
+
+.lw-badge.is-smoke {
+    border-color: var(--vp-c-warning-2);
+    background: var(--vp-c-warning-soft);
+    color: var(--vp-c-warning-1);
+}
+
+.lw-badge.is-result {
+    border-color: var(--vp-c-success-2);
+    background: var(--vp-c-success-soft);
+    color: var(--vp-c-success-1);
+}
+
+.lw-scroll {
+    overflow-x: auto;
+}
+
+.lw-run table {
+    display: table;
+    width: 100%;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-run th,
+.lw-run td {
+    padding: 8px 12px;
+    white-space: nowrap;
+}
+
+.lw-run td code {
+    font-size: 13px;
+}
+
+.lw-run td.num,
+.lw-run th.num {
+    text-align: right;
+}
+
+.lw-run td.best {
+    font-weight: 600;
+    color: var(--vp-c-brand-1);
+}
+
+.lw-run tr.variant-b td {
+    border-bottom-width: 2px;
+}
+
+.lw-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+}
+
+.lw-dot.php-fpm,
+.lw-dot.php-octane {
+    background: var(--lw-php);
+}
+
+.lw-dot.rust {
+    background: var(--lw-rust);
+}
+
+.lw-dot.go {
+    background: var(--lw-go);
+}
+
+.lw-provenance {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 16px 0 0;
+    font-size: 14px;
+    color: var(--vp-c-text-2);
+}
+
+.lw-provenance dt {
+    font-weight: 600;
+}
+
+.lw-provenance dd {
+    margin: 0;
+}

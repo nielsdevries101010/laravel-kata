@@ -303,14 +303,23 @@ Decided on 2026-12-16:
 2. **First slice is three workloads** in all four targets, end to end, before widening to the twelve.
 3. **PHP targets are FPM and Octane on FrankenPHP.**
 
+4. **The public site is called LaraWars.** It lives in `site/`.
+5. **CircleCI runs reach the site by hand.** The pipeline stores the run file as an artifact, and it is committed to `site/data/runs/` in a reviewed pull request.
+6. **Laravel Go runs out of the box.** No `interpolateParams`. The difference in how it talks to MySQL is stated next to the results.
+7. **Laravel Rust is built with the starter's defaults.** mimalloc, no release-profile overrides, as `laravel new --rust` gives a 0.3 app.
+
 Assumed until told otherwise:
 
-4. **MySQL only.** Both new frameworks default to PostgreSQL, but the existing challenges use MySQL syntax.
-5. **Monorepo.** `runtimes/rust` and `runtimes/go` live in this repo so one commit describes one comparable state.
+8. **MySQL only.** Both new frameworks default to PostgreSQL, but the existing challenges use MySQL syntax.
+9. **Monorepo.** `runtimes/rust` and `runtimes/go` live in this repo so one commit describes one comparable state.
+
+Deferred:
+
+- **Custom domain.** Hosting the public site on its own domain (for example `larawars.com`) will be considered later. Until then the site deploys to GitHub Pages at the project URL, and no `CNAME` file is committed. The Pages workflow passes the real origin and base path to the build, so nothing needs changing when a domain is added.
 
 Still open:
 
-6. **Where published numbers come from.** A rented Linux host, or Laravel Cloud to match Laravel's own setup. Recommendation: a Linux host first, since it is cheaper and reproducible by others.
+10. **Where publishable numbers come from.** The trusted sources are the local R&D machine and CircleCI. Neither is a quiet, dedicated Linux host, so whether CircleCI is steady enough for a quotable result still has to be measured.
 
 ## 11. Status
 
@@ -320,7 +329,7 @@ Updated 2026-12-16. All four targets pass `bench/verify.py` for all twelve workl
 | --- | --- | --- | --- |
 | `php-fpm` | 8101 | PHP 8.5.13, nginx, 20 static FPM children, opcache on, no Xdebug | 828 MB |
 | `php-octane` | 8102 | Octane 2.28 on FrankenPHP 1.14, 4 workers, opcache on, no Xdebug | 931 MB |
-| `rust` | 8103 | `laravel-rust` 0.3.0, Rust 1.99.1, thin LTO, mimalloc, one Tokio worker | 84 MB |
+| `rust` | 8103 | `laravel-rust` 0.3.0, Rust 1.99.1, starter build defaults, mimalloc, one Tokio worker | 97 MB |
 | `go` | 8104 | `go.laravel.com` v0.3.0, Go 1.27.4, `GOMAXPROCS=1` | 48 MB |
 
 ```
@@ -362,7 +371,7 @@ What the table suggests, to be tested properly:
 
 ### Findings that affect fairness
 
-Each needs a decision before any number is published.
+Decisions taken are in section 10.
 
 1. **Each target talks to MySQL differently.** Measured for one warm N+1 request (101 queries):
 
@@ -378,7 +387,7 @@ Each needs a decision before any number is published.
 4. **Pool sizes cannot be equal.** Rust and Go hold up to 20 connections. FPM holds one per child, so 20. Octane holds one per worker, so 4.
 5. **`KataChallenge` ran two extra `COUNT(*)` queries per request** as a seed-data guard. The bench endpoint skips that constructor. Without this, PHP paid for queries the other targets never made.
 6. **The API rate limiter returned 429 after 60 requests a minute.** The bench route is exempt.
-7. **Rust build settings are a mix.** Thin LTO and one codegen unit come from Laravel's benchmark app. mimalloc comes from the 0.3 starter. Neither source uses both. Pick one and record it.
+7. **Rust build settings.** The first port mixed thin LTO and one codegen unit from Laravel's benchmark app with mimalloc from the 0.3 starter. Neither source uses both. Decided: starter defaults. The smoke table above was measured before that change.
 8. **Some naive variants have no slow path in a compiled language.** `Php.nativeSum` compares a userland loop with a C built-in in PHP. In Rust both variants compile to the same thing, and the port needed `black_box` to stop the optimiser folding the sum into a formula. Go has no built-in slice sum at all, so its variant b skips the slice. `Sample.memoryAllocation` differs only in allocation count in both.
 9. **Row order in `Eloquent.getCollectionUnique` is not guaranteed.** No target sorts, matching the PHP source. Ids come back ascending because MySQL scans the primary key.
 

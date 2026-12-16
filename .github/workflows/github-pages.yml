@@ -1,5 +1,5 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
+# Builds the public site (VitePress, in site/) and deploys it to GitHub Pages
+name: Deploy site to Pages
 
 on:
   # Runs on pushes targeting the default branch
@@ -30,20 +30,28 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # page "last updated" dates come from git history
       - name: Setup Pages
+        id: pages
         uses: actions/configure-pages@v5
       - name: Setup node
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
-      - name: Build artifacts
+          node-version: 'lts/*'
+          cache: npm
+      - name: Build site
+        # Pages reports where the site will live: /<repo>/ for a project site, / for a custom domain
+        env:
+          SITE_URL: ${{ steps.pages.outputs.origin }}
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}/
         run: |
-          npm i
-          npm run client:build
+          npm ci
+          npm run site:build
       - name: Upload artifacts
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './client/dist'
+          path: './site/.vitepress/dist'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

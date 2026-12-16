@@ -14,7 +14,5 @@ md-5 = "0.11"
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 
-# Same release profile as laravel/laravel-framework-benchmarking-2026.
-[profile.release]
-lto = "thin"
-codegen-units = 1
+# No [profile.release] overrides, on purpose: the target is built the way `laravel new --rust`
+# builds a 0.3 app (starter defaults, mimalloc as the allocator).

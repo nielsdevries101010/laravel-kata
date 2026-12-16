@@ -36,6 +36,35 @@ The app is served on port 80. Set `APP_PORT` in `.env` to use another port.
 
 The Percona PMM container is opt-in: `docker compose --profile monitoring up -d`.
 
+## Cross-runtime benchmark
+The same challenges, ported to [Laravel Rust](https://laravel.com/rust) and [Laravel Go](https://laravel.com/go), each in a naive and an optimised variant. No target is timed until it returns the same answer as the PHP reference.
+
+```
+./bench/seed.sh
+docker compose -f bench/compose.php.yml up -d --build
+docker compose -f bench/compose.rust.yml up -d --build
+docker compose -f bench/compose.go.yml up -d --build
+./bench/run.sh 50 8s
+```
+
+- `bench/` holds the workload spec, the equivalence gate and the k6 harness.
+- `runtimes/` holds the Laravel Rust and Laravel Go apps.
+- `docs/benchmark-plan.md` is the working plan, with the research and findings.
+
+## Public site
+The site in `site/` is built with VitePress and deployed to GitHub Pages on every push to `main`.
+
+```
+npm run site:dev
+npm run site:build
+```
+
+Every number on the site comes from a file in `site/data/runs/`, written by `bench/publish.py` from a run of the harness. Only two sources are accepted, this project's local R&D machine and its CircleCI pipeline, and the build fails on anything else.
+
+```
+python3 bench/publish.py storage/app/laravel-kata/bench-<timestamp> --source local
+```
+
 ## Sample challenge
 Calculate the value of pi.
 

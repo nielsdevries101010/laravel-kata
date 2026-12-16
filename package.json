@@ -6,13 +6,16 @@
         "bump": "./bin/bump.sh",
         "test": "./bin/test.sh",
         "restart": "./bin/restart.sh",
-        "benchmark": "./bin/benchmark.sh"
+        "benchmark": "./bin/benchmark.sh",
+        "site:dev": "vitepress dev site",
+        "site:build": "vitepress build site",
+        "site:preview": "vitepress preview site"
     },
     "lint-staged": {
         "**/*.php": "./vendor/bin/pint --preset laravel"
     },
     "devDependencies": {
-        "husky": "^9.0.11"
-    },
-    "dependencies": {}
+        "husky": "^9.0.11",
+        "vitepress": "^1.6.4"
+    }
 }

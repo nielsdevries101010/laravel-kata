@@ -1,0 +1,126 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { data as runs, type Cell } from '../runs.data'
+
+const props = defineProps<{ id?: string }>()
+
+const TARGETS = ['php-fpm', 'php-octane', 'rust', 'go']
+const SOURCE_LABEL = { local: 'Local R&D machine', circleci: 'CircleCI' }
+const KIND_LABEL = { smoke: 'Smoke run, not a result', result: 'Result' }
+
+const run = computed(() => runs.find((candidate) => candidate.id === props.id) ?? runs[0])
+
+// One row per workload and variant, one column per target
+const rows = computed(() => {
+    const byRow = new Map<string, { workload: string; variant: string; n: number; mode: string; cells: Record<string, Cell> }>()
+
+    for (const cell of run.value.cells) {
+        const key = `${cell.workload}/${cell.variant}`
+        if (!byRow.has(key)) {
+            byRow.set(key, {
+                workload: cell.workload,
+                variant: cell.variant,
+                n: cell.n,
+                mode: typeof cell.rate_target === 'string' ? cell.rate_target.replace('vus', 'client') : `${cell.rate_target} req/s`,
+                cells: {},
+            })
+        }
+        byRow.get(key)!.cells[cell.target] = cell
+    }
+
+    return [...byRow.values()].map((row) => ({
+        ...row,
+        best: Math.min(...Object.values(row.cells).map((cell) => cell.p50_ms)),
+    }))
+})
+
+// "50 req/s, n=100" for most rows, with the exceptions spelled out
+const load = computed(() => {
+    const describe = (row: (typeof rows.value)[number]) => `${row.mode}, n=${row.n}`
+    const counts = new Map<string, number>()
+    rows.value.forEach((row) => counts.set(describe(row), (counts.get(describe(row)) ?? 0) + 1))
+    const usual = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0]
+    const exceptions = new Map(rows.value.filter((row) => describe(row) !== usual).map((row) => [row.workload, describe(row)]))
+
+    return [usual, ...[...exceptions].map(([workload, text]) => `${workload}: ${text}`)].join('. ')
+})
+
+const versions = computed(() =>
+    Object.entries(run.value.versions)
+        .filter(([, version]) => version)
+        .map(([name, version]) => `${name} ${version}`)
+        .join(', '),
+)
+</script>
+
+<template>
+    <p v-if="!run">No runs published yet.</p>
+
+    <section v-else class="lw-run">
+        <div class="lw-badges">
+            <span class="lw-badge" :class="`is-${run.kind}`">{{ KIND_LABEL[run.kind] }}</span>
+            <span class="lw-badge">{{ SOURCE_LABEL[run.source] }}</span>
+            <span class="lw-badge">{{ run.date }}</span>
+            <span class="lw-badge">Median latency, ms</span>
+        </div>
+
+        <div class="lw-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Workload</th>
+                        <th></th>
+                        <th v-for="target in TARGETS" :key="target" class="num">
+                            <span class="lw-dot" :class="target" />{{ target }}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="row in rows" :key="`${row.workload}/${row.variant}`" :class="`variant-${row.variant}`">
+                        <td>
+                            <code>{{ row.workload }}</code>
+                        </td>
+                        <td :title="row.variant === 'a' ? 'naive' : 'optimised'">{{ row.variant }}</td>
+                        <td
+                            v-for="target in TARGETS"
+                            :key="target"
+                            class="num"
+                            :class="{ best: row.cells[target]?.p50_ms === row.best }"
+                        >
+                            {{ row.cells[target] ? row.cells[target].p50_ms.toLocaleString('en', { maximumFractionDigits: 1 }) : 'n/a' }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <dl class="lw-provenance">
+            <dt>Source</dt>
+            <dd>
+                {{ SOURCE_LABEL[run.source] }} ({{ run.host.os }} {{ run.host.arch }}, Docker {{ run.host.docker }})
+                <template v-if="run.host.build_url">, <a :href="run.host.build_url">build</a></template>
+            </dd>
+            <dt>Commit</dt>
+            <dd>
+                <code>{{ run.commit }}</code>
+                {{ run.commit_dirty ? 'with uncommitted changes' : '' }}
+            </dd>
+            <dt>Load</dt>
+            <dd>{{ load }}. {{ run.settings.duration }} per cell.</dd>
+            <dt>Limits</dt>
+            <dd>{{ run.settings.cpus.join('/') }} CPU and {{ run.settings.memory.join('/') }} memory per target</dd>
+            <dt>Versions</dt>
+            <dd>{{ versions }}</dd>
+            <dt>Memory after</dt>
+            <dd>
+                <template v-for="(memory, target, index) in run.memory_after" :key="target">
+                    {{ index ? ', ' : '' }}{{ target }} {{ memory }}
+                </template>
+            </dd>
+            <template v-if="run.note">
+                <dt>Note</dt>
+                <dd>{{ run.note }}</dd>
+            </template>
+        </dl>
+    </section>
+</template>
