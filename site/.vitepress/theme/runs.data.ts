@@ -18,6 +18,10 @@ export interface Cell {
     failed_pct: number
     dropped: number
     p50_ms: number
+    // Present from runs with repeated passes: p50_ms is the median pass, these are the fastest and slowest
+    passes?: number
+    p50_min?: number
+    p50_max?: number
     p95_ms: number
     p99_ms: number
 }
@@ -31,7 +35,7 @@ export interface Run {
     commit: string
     commit_dirty: boolean
     host: Record<string, string | null>
-    settings: { rate: number; duration: string; cpus: string[]; memory: string[] }
+    settings: { rate: number; duration: string; passes?: number; cpus: string[]; memory: string[] }
     versions: Record<string, string | null>
     memory_after: Record<string, string>
     cells: Cell[]

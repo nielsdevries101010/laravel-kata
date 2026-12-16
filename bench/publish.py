@@ -9,11 +9,13 @@ commit, framework versions, limits and host. `--source circleci` only works insi
 and `--source local` refuses to run there, so a run cannot be mislabelled by accident.
 """
 import argparse
+import collections
 import json
 import os
 import pathlib
 import platform
 import re
+import statistics
 import subprocess
 import sys
 
@@ -69,9 +71,30 @@ def main():
     if (args.source == "circleci") != in_circleci:
         sys.exit(f"--source {args.source} does not match where this is running (CIRCLECI={'true' if in_circleci else 'unset'})")
 
-    cells = [json.loads(line) for line in (args.run_dir / "results.jsonl").read_text().splitlines() if line.strip()]
-    if not cells:
+    passes = collections.defaultdict(list)
+    for line in (args.run_dir / "results.jsonl").read_text().splitlines():
+        if line.strip():
+            row = json.loads(line)
+            passes[(row["target"], row["workload"], row["variant"])].append(row)
+    if not passes:
         sys.exit("no results in this run")
+
+    # One cell per target, workload and variant: the median pass, with the range across passes
+    cells = []
+    for rows in passes.values():
+        middle = lambda key: round(statistics.median(row[key] for row in rows), 2)
+        cells.append({
+            **{key: rows[0][key] for key in ("target", "workload", "variant", "n", "rate_target")},
+            "passes": len(rows),
+            "rate_achieved": middle("rate_achieved"),
+            "failed_pct": max(row["failed_pct"] for row in rows),
+            "dropped": sum(row["dropped"] for row in rows),
+            "p50_ms": middle("p50_ms"),
+            "p50_min": min(row["p50_ms"] for row in rows),
+            "p50_max": max(row["p50_ms"] for row in rows),
+            "p95_ms": middle("p95_ms"),
+            "p99_ms": middle("p99_ms"),
+        })
 
     manifest_file = args.run_dir / "run.json"
     manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
@@ -97,6 +120,7 @@ def main():
         "settings": {
             "rate": manifest.get("rate") or next(c["rate_target"] for c in cells if isinstance(c["rate_target"], int)),
             "duration": duration,
+            "passes": max(cell["passes"] for cell in cells),
             "cpus": sorted(set(re.findall(r"cpus: ([\d.]+)", compose))),
             "memory": sorted(set(re.findall(r"mem_limit: (\w+)", compose))),
         },

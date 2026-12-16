@@ -18,6 +18,7 @@ A smoke run is one short pass that shows the harness works across every workload
 - Each workload has two rows: **a** is the naive solution and **b** is the optimised one.
 - The load used for each row is listed under the table.
 - Each cell is the median response time in milliseconds for that target. The lowest value in a row is highlighted.
+- When a run has several passes, the cell shows the median pass. The small `±` figure is half the gap between the fastest and slowest pass, as a percentage. Two cells closer together than their `±` are not distinguishable.
 - Every cell passed the equivalence gate first. The target returned exactly the expected output for that workload.
 - Most workloads run at a fixed arrival rate. `Concurrent.sequentialVsProcess` runs with one client sending requests back to back, because PHP cannot survive it at a fixed rate. [Findings](/findings#php-has-no-cheap-fan-out-inside-a-request) explains why.
 

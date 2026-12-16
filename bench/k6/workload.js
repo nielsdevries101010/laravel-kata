@@ -5,7 +5,7 @@ import { check } from 'k6';
 // Open model (constant-arrival-rate), so slow responses do not hide latency (coordinated omission).
 // With VUS set it runs that many back-to-back clients instead, for workloads a target cannot
 // survive at a fixed rate (PHP's process fan-out exhausts the container at 2 req/s).
-const { TARGET, BASE_URL, WORKLOAD, VARIANT, N = '100', RATE = '50', DURATION = '20s', VUS = '' } = __ENV;
+const { TARGET, BASE_URL, WORKLOAD, VARIANT, N = '100', RATE = '50', DURATION = '20s', VUS = '', REPEAT = '1' } = __ENV;
 const url = `${BASE_URL}/api/bench/${WORKLOAD}/${VARIANT}?n=${N}`;
 const params = { headers: { Accept: 'application/json', 'Accept-Encoding': 'identity' } };
 
@@ -39,6 +39,7 @@ export function handleSummary(data) {
             workload: WORKLOAD,
             variant: VARIANT,
             n: Number(N),
+            repeat: Number(REPEAT),
             rate_target: VUS ? `${VUS} vus` : Number(RATE),
             rate_achieved: Number((metric('http_reqs').rate ?? 0).toFixed(1)),
             failed_pct: Number(((metric('http_req_failed').rate ?? 0) * 100).toFixed(2)),

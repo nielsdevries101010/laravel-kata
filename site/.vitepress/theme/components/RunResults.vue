@@ -45,6 +45,14 @@ const load = computed(() => {
     return [usual, ...[...exceptions].map(([workload, text]) => `${workload}: ${text}`)].join('. ')
 })
 
+// Half the range between the fastest and slowest pass, as a percentage of the median
+const spread = (cell?: Cell) =>
+    cell && cell.passes && cell.passes > 1 && cell.p50_ms > 0
+        ? Math.round((((cell.p50_max ?? cell.p50_ms) - (cell.p50_min ?? cell.p50_ms)) / 2 / cell.p50_ms) * 100)
+        : null
+
+const passes = computed(() => run.value.settings.passes ?? 1)
+
 const versions = computed(() =>
     Object.entries(run.value.versions)
         .filter(([, version]) => version)
@@ -62,6 +70,7 @@ const versions = computed(() =>
             <span class="lw-badge">{{ SOURCE_LABEL[run.source] }}</span>
             <span class="lw-badge">{{ run.date }}</span>
             <span class="lw-badge">Median latency, ms</span>
+            <span class="lw-badge">{{ passes === 1 ? 'Single pass' : `Median of ${passes} passes` }}</span>
         </div>
 
         <div class="lw-scroll">
@@ -88,6 +97,7 @@ const versions = computed(() =>
                             :class="{ best: row.cells[target]?.p50_ms === row.best }"
                         >
                             {{ row.cells[target] ? row.cells[target].p50_ms.toLocaleString('en', { maximumFractionDigits: 1 }) : 'n/a' }}
+                            <small v-if="spread(row.cells[target]) !== null" class="lw-spread">±{{ spread(row.cells[target]) }}%</small>
                         </td>
                     </tr>
                 </tbody>
@@ -106,7 +116,7 @@ const versions = computed(() =>
                 {{ run.commit_dirty ? 'with uncommitted changes' : '' }}
             </dd>
             <dt>Load</dt>
-            <dd>{{ load }}. {{ run.settings.duration }} per cell.</dd>
+            <dd>{{ load }}. {{ run.settings.duration }} per pass, {{ passes === 1 ? '1 pass' : `${passes} passes` }} per cell.</dd>
             <dt>Limits</dt>
             <dd>{{ run.settings.cpus.join('/') }} CPU and {{ run.settings.memory.join('/') }} memory per target</dd>
             <dt>Versions</dt>
