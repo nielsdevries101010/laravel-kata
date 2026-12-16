@@ -2,7 +2,7 @@
 #   docker compose -f bench/compose.rust.yml up -d --build
 #   python3 bench/verify.py http://localhost:8103
 # Needs the dev stack's MySQL (container kata-mysql, database `bench`, see bench/seed.sh).
-name: kata-bench
+name: kata-bench-rust
 
 services:
   rust:

@@ -2,7 +2,12 @@
 // declared so the ORM hydrates the same row Eloquent does.
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/numeric"
+)
 
 type User struct {
 	ID              int64
@@ -24,4 +29,15 @@ type Blog struct {
 	Description string
 	CreatedAt   *time.Time
 	UpdatedAt   *time.Time
+}
+
+type ExchangeRate struct {
+	ID                 int64
+	BaseCurrencyID     int64
+	TargetCurrencyID   int64
+	TargetCurrencyCode string
+	Date               date.Date
+	Rate               numeric.Decimal
+	CreatedAt          *time.Time
+	UpdatedAt          *time.Time
 }

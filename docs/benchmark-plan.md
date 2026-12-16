@@ -312,43 +312,57 @@ Still open:
 
 6. **Where published numbers come from.** A rented Linux host, or Laravel Cloud to match Laravel's own setup. Recommendation: a Linux host first, since it is cheaper and reproducible by others.
 
-## 11. Status after the first slice
+## 11. Status
 
-Built on 2026-12-16. All four targets pass `bench/verify.py` (16 of 16 checks each) for the three workloads.
+Updated 2026-12-16. All four targets pass `bench/verify.py` for all twelve workloads (82 of 82 checks each).
 
 | Target | Port | Stack | Image |
 | --- | --- | --- | --- |
 | `php-fpm` | 8101 | PHP 8.5.13, nginx, 20 static FPM children, opcache on, no Xdebug | 828 MB |
 | `php-octane` | 8102 | Octane 2.28 on FrankenPHP 1.14, 4 workers, opcache on, no Xdebug | 931 MB |
-| `rust` | 8103 | `laravel-rust` 0.3.0, Rust 1.99.1, thin LTO, mimalloc | 84 MB |
-| `go` | 8104 | `go.laravel.com` v0.3.0, Go 1.27.4 | 48 MB |
+| `rust` | 8103 | `laravel-rust` 0.3.0, Rust 1.99.1, thin LTO, mimalloc, one Tokio worker | 84 MB |
+| `go` | 8104 | `go.laravel.com` v0.3.0, Go 1.27.4, `GOMAXPROCS=1` | 48 MB |
 
 ```
 ./bench/seed.sh                                         # once: pinned bench database
 docker compose -f bench/compose.php.yml up -d --build
 docker compose -f bench/compose.rust.yml up -d --build
 docker compose -f bench/compose.go.yml up -d --build
-./bench/run.sh 50 15s                                   # gate, then k6 at 50 req/s for 15 s each
+./bench/run.sh 50 8s                                    # gate, then k6 at 50 req/s for 8 s per cell
 ```
 
-The compose files share the project name `kata-bench`. Never pass `--remove-orphans` to one of them: it would remove the other targets.
+Each compose file is its own project, so bringing one target up or down never touches another.
 
 ### Smoke run
 
-One run at 50 req/s, `n=100`, 15 s per cell, on a laptop under other load (Docker Desktop on macOS, load average about 5). This shows the harness works. It is not a result.
+One pass at 50 req/s, 8 s per cell, `n=100`, on a laptop (Docker Desktop on macOS, load average 3 to 4). All 96 cells completed with no failed requests. This shows the harness works across the full set. It is not a result.
 
-| p50 ms | php-fpm | php-octane | rust | go |
+| p50 ms, a / b | php-fpm | php-octane | rust | go |
 | --- | --- | --- | --- | --- |
-| `Bench.ping` | 4.1 | 4.5 | 1.4 | 1.7 |
-| `MySql.orVersusIn` a / b | 4.7 / 4.7 | 4.3 / 4.2 | 2.7 / 2.6 | 3.2 / 3.1 |
-| `Eloquent.eagerLoading` a (N+1) | 107 | 140 | 104 | 242 |
-| `Eloquent.eagerLoading` b (eager) | 10.8 | 9.7 | 5.5 | 5.3 |
+| `Bench.ping` | 4.0 / 4.1 | 4.1 / 3.7 | 1.3 / 1.4 | 1.4 / 1.5 |
+| `MySql.orVersusIn` | 4.7 / 4.7 | 4.5 / 4.4 | 2.3 / 2.2 | 2.8 / 2.8 |
+| `MySql.orVersusInAggregate` | 4.6 / 4.6 | 4.2 / 4.2 | 2.1 / 2.0 | 2.5 / 2.3 |
+| `Eloquent.eagerLoading` | 98 / 10.3 | 97 / 9.7 | 143 / 5.5 | 336 / 5.3 |
+| `Eloquent.getCollectionAverage` | 5.4 / 4.8 | 4.5 / 4.4 | 2.4 / 2.0 | 2.9 / 2.4 |
+| `Eloquent.getCollectionCount` | 5.3 / 4.9 | 4.2 / 4.1 | 2.5 / 1.8 | 2.7 / 2.2 |
+| `Eloquent.getCollectionUnique` | 5.4 / 5.3 | 4.5 / 4.4 | 2.4 / 2.1 | 2.8 / 2.4 |
+| `Eloquent.getMaxVersusOrder` | 4.8 / 4.7 | 4.4 / 4.3 | 2.2 / 1.9 | 2.4 / 2.3 |
+| `Php.nativeSum` | 4.2 / 4.4 | 4.0 / 3.9 | 1.2 / 1.3 | 1.7 / 1.7 |
+| `Sample.memoryAllocation` | 4.4 / 4.3 | 3.8 / 4.0 | 1.3 / 1.4 | 1.8 / 1.9 |
+| `Sample.calculatePi` | 4.9 / 4.3 | 4.5 / 4.0 | 1.7 / 1.3 | 2.0 / 1.7 |
+| `Concurrent.sequentialVsProcess` (n=10, one client) | 37 / 1556 | 35 / 1835 | 33 / 4.1 | 30 / 2.9 |
 
-Memory after the run: Go 18 MiB, Rust 42 MiB, FPM 105 MiB, Octane 141 MiB.
+Memory after the run: Rust 30 MiB, Go 30 MiB, Octane 116 MiB, FPM 144 MiB.
+
+What the table suggests, to be tested properly:
+
+- At `n=100` most cells sit near each target's ping time. The request overhead dominates, so a higher `n` or a throughput ramp is needed to separate the variants.
+- The N+1 is the one place where the naive variant in Rust and Go was slower than in PHP.
+- The concurrency workload is the largest gap in either direction. Fan-out is the fast path in Rust and Go and by far the slow path in PHP.
 
 ### Findings that affect fairness
 
-These came out of building the slice. Each needs a decision before any number is published.
+Each needs a decision before any number is published.
 
 1. **Each target talks to MySQL differently.** Measured for one warm N+1 request (101 queries):
 
@@ -356,20 +370,35 @@ These came out of building the slice. Each needs a decision before any number is
    | --- | --- | --- | --- | --- |
    | PHP (both) | 0 | 0 | 0 | Client-side emulated prepares, set in `config/database.php`. One round trip per query. |
    | Rust | 0 | 101 | 0 | Server-side statements, cached per connection. One round trip per query once warm. |
-   | Go | 202 | 101 | 101 | Prepares and closes every statement. Several round trips per query. |
+   | Go | 202 | 101 | 101 | Prepares and closes every statement, and MySQL re-prepares each one. |
 
-   This is the most likely reason the Go N+1 is the slowest cell in the smoke run. It is the framework default, so it is a fair "out of the box" number, but the report must say so. Adding `interpolateParams=true` to the Go database URL would align it with PHP.
-2. **Pool sizes cannot be equal.** Rust and Go hold up to 20 connections. FPM holds one per child, so 20. Octane holds one per worker, so 4.
-3. **`KataChallenge` ran two extra `COUNT(*)` queries per request** as a seed-data guard. The bench endpoint now skips that constructor. Without this, PHP paid for queries the other targets never made.
-4. **The API rate limiter returned 429 after 60 requests a minute.** The bench route is exempt now.
-5. **Rust build settings are a mix.** Thin LTO and one codegen unit come from Laravel's benchmark app. mimalloc comes from the 0.3 starter. Neither source uses both. Pick one and record it.
-6. **Framework quirks worth reporting.** Both frameworks answer 400, not 422, for an invalid query string, and both needed a workaround. Laravel Rust's decimal rounding is half-even, so the port has its own half-up helper. Both ORMs select named columns where Eloquent sends `SELECT *`.
-7. **Laravel's benchmark repo is behind the frameworks.** Its Rust app pins 0.1.0 and its Go app v0.1.1. Both ports here were updated to 0.3.0 by hand.
+   The Go re-prepare has a specific cause. The schema's ids are `bigint unsigned`, as Laravel PHP migrations create them. Laravel Go's documented convention is `ID int64`, which binds as signed, and MySQL re-prepares a statement when the bound type differs. Binding `uint64` avoided it in an isolated driver test. Any Laravel Go app on a schema migrated by Laravel PHP gets this by default. `interpolateParams=true` in the database URL would remove the prepares altogether and match PHP.
+2. **PHP has no cheap fan-out inside a request.** Laravel's `fork` concurrency driver is for the command line only, so the web-legal choice is the `process` driver, which starts one PHP process per task. Ten 1 ms tasks took about 1.6 s, against about 35 ms run one after another. At a fixed 2 req/s the FPM target ran out of its 1 GiB, was OOM-killed and completed no requests. The harness therefore runs this workload with one back-to-back client (`bench_vus` in the spec). The plan named `Concurrent.sequentialVsFork`; it became `Concurrent.sequentialVsProcess` for this reason.
+3. **A 1 ms sleep costs about 3 ms in these containers.** Both the Rust and the Go port measured it. Variant a of the concurrency workload is dominated by timer granularity on Docker Desktop, so it should be re-measured on Linux.
+4. **Pool sizes cannot be equal.** Rust and Go hold up to 20 connections. FPM holds one per child, so 20. Octane holds one per worker, so 4.
+5. **`KataChallenge` ran two extra `COUNT(*)` queries per request** as a seed-data guard. The bench endpoint skips that constructor. Without this, PHP paid for queries the other targets never made.
+6. **The API rate limiter returned 429 after 60 requests a minute.** The bench route is exempt.
+7. **Rust build settings are a mix.** Thin LTO and one codegen unit come from Laravel's benchmark app. mimalloc comes from the 0.3 starter. Neither source uses both. Pick one and record it.
+8. **Some naive variants have no slow path in a compiled language.** `Php.nativeSum` compares a userland loop with a C built-in in PHP. In Rust both variants compile to the same thing, and the port needed `black_box` to stop the optimiser folding the sum into a formula. Go has no built-in slice sum at all, so its variant b skips the slice. `Sample.memoryAllocation` differs only in allocation count in both.
+9. **Row order in `Eloquent.getCollectionUnique` is not guaranteed.** No target sorts, matching the PHP source. Ids come back ascending because MySQL scans the primary key.
+
+### Framework quirks found while porting
+
+| Area | Laravel Rust 0.3.0 | Laravel Go v0.3.0 |
+| --- | --- | --- |
+| Invalid query string | 400, not 422. Needed a workaround. | 400, not 422. Needed a workaround. `WithStatus` is ignored on a failed response. |
+| Decimal rounding | `Decimal::round` is half-even, undocumented. The port has its own half-up helper. | `numeric.Decimal.Round` is half away from zero. |
+| ORM aggregates | `avg` only returns `f64` and casts to double in SQL. `max`, `min` and `sum` can return decimals. | Aggregates need an explicit result type and error on NULL unless it is a pointer. |
+| Column selection | Named columns, never `SELECT *`. No `select` on model queries. | Named columns. `Select` leaves the ORM and returns a plain query. |
+| Tasks | The documented `task::map(items, n, async \|x\| ...)` does not compile once the closure captures a local. Closures must return a `Result`. | Worked as documented. |
+| Missing helpers | No md5. The prelude does not export `Serialize` or `Deserialize`, though the docs assume it. | No collection type, no string reverse, no slice sum. |
+| Trusted hosts | Enforced in production. Hosts listed by hand. | Enforced in production. Replaced with a wildcard for the benchmark. |
+| Reference app | Laravel's benchmark repo pins 0.1.0. Ported to 0.3.0 by hand. | Pins v0.1.1. Ported to v0.3.0 by hand. |
 
 ### Not done yet
 
 - Peak-throughput ramp, repeats and variance. `run.sh` does one fixed-rate pass.
+- A larger `n` per workload, chosen so the work outweighs the request overhead.
 - Environment manifest stored with each result.
 - A Linux host for publishable numbers.
-- The other nine workloads.
-- Whether `TOKIO_WORKER_THREADS=1` is honoured by Laravel Rust has not been confirmed from source.
+- Writes: `ExperimentA.inserts` and `ExperimentA.updates`.

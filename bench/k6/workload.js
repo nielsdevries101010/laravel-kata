@@ -3,20 +3,24 @@ import { check } from 'k6';
 
 // One workload/variant on one target at a fixed arrival rate.
 // Open model (constant-arrival-rate), so slow responses do not hide latency (coordinated omission).
-const { TARGET, BASE_URL, WORKLOAD, VARIANT, N = '100', RATE = '50', DURATION = '20s' } = __ENV;
+// With VUS set it runs that many back-to-back clients instead, for workloads a target cannot
+// survive at a fixed rate (PHP's process fan-out exhausts the container at 2 req/s).
+const { TARGET, BASE_URL, WORKLOAD, VARIANT, N = '100', RATE = '50', DURATION = '20s', VUS = '' } = __ENV;
 const url = `${BASE_URL}/api/bench/${WORKLOAD}/${VARIANT}?n=${N}`;
 const params = { headers: { Accept: 'application/json', 'Accept-Encoding': 'identity' } };
 
 export const options = {
     scenarios: {
-        steady: {
-            executor: 'constant-arrival-rate',
-            rate: Number(RATE),
-            timeUnit: '1s',
-            duration: DURATION,
-            preAllocatedVUs: 50,
-            maxVUs: 500,
-        },
+        steady: VUS
+            ? { executor: 'constant-vus', vus: Number(VUS), duration: DURATION }
+            : {
+                executor: 'constant-arrival-rate',
+                rate: Number(RATE),
+                timeUnit: '1s',
+                duration: DURATION,
+                preAllocatedVUs: 50,
+                maxVUs: 500,
+            },
     },
     summaryTrendStats: ['med', 'p(95)', 'p(99)', 'max'],
 };
@@ -35,7 +39,7 @@ export function handleSummary(data) {
             workload: WORKLOAD,
             variant: VARIANT,
             n: Number(N),
-            rate_target: Number(RATE),
+            rate_target: VUS ? `${VUS} vus` : Number(RATE),
             rate_achieved: Number((metric('http_reqs').rate ?? 0).toFixed(1)),
             failed_pct: Number(((metric('http_req_failed').rate ?? 0) * 100).toFixed(2)),
             dropped: metric('dropped_iterations').count ?? 0,

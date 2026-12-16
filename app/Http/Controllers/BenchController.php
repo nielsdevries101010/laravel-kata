@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Challenges\A\Concurrent;
 use App\Challenges\A\Eloquent;
 use App\Challenges\A\MySql;
+use App\Challenges\A\Php;
+use App\Challenges\A\Sample;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use ReflectionClass;
@@ -19,7 +22,24 @@ class BenchController extends Controller
     private const WORKLOADS = [
         'Bench.ping' => null,
         'MySql.orVersusIn' => [MySql::class, 'orVersusIn'],
+        'MySql.orVersusInAggregate' => [MySql::class, 'orVersusInAggregate'],
         'Eloquent.eagerLoading' => [Eloquent::class, 'eagerLoading'],
+        'Eloquent.getCollectionAverage' => [Eloquent::class, 'getCollectionAverage'],
+        'Eloquent.getCollectionCount' => [Eloquent::class, 'getCollectionCount'],
+        'Eloquent.getCollectionUnique' => [Eloquent::class, 'getCollectionUnique'],
+        'Eloquent.getMaxVersusOrder' => [Eloquent::class, 'getMaxVersusOrder'],
+        'Php.nativeSum' => [Php::class, 'nativeSum'],
+        'Sample.calculatePi' => [Sample::class, 'calculatePi'],
+        'Sample.memoryAllocation' => [Sample::class, 'memoryAllocation'],
+        'Concurrent.sequentialVsProcess' => [Concurrent::class, 'sequentialVsProcess'],
+    ];
+
+    /** Workloads whose result is a decimal: returned as a string with exactly six decimals */
+    private const DECIMALS = [
+        'MySql.orVersusInAggregate',
+        'Eloquent.getCollectionAverage',
+        'Eloquent.getMaxVersusOrder',
+        'Sample.calculatePi',
     ];
 
     public function __invoke(Request $request, string $workload, string $variant): JsonResponse
@@ -42,14 +62,19 @@ class BenchController extends Controller
         // stateless; a workload that needs constructor state must be built with app($class) instead.
         $output = (new ReflectionClass($class))->newInstanceWithoutConstructor()->{$method}((int) $n);
 
-        // Normalise to the language-neutral shape every runtime must return
-        $output = match ($workload) {
-            'MySql.orVersusIn' => collect($output)
-                ->map(fn (array $row) => ['code' => $row['code'], 'rate' => number_format((float) $row['rate'], 6, '.', '')])
+        // Normalise to the language-neutral shape every runtime must return:
+        // decimals as six-decimal strings, whole numbers as integers, strings as they are
+        $decimal = fn (mixed $value): string => number_format((float) $value, 6, '.', '');
+
+        $output = match (true) {
+            $workload === 'MySql.orVersusIn' => collect($output)
+                ->map(fn (array $row) => ['code' => $row['code'], 'rate' => $decimal($row['rate'])])
                 ->sortBy('code')
                 ->values()
                 ->all(),
-            'Eloquent.eagerLoading' => (int) $output,
+            in_array($workload, self::DECIMALS, true) => $decimal($output),
+            is_string($output) => $output,
+            default => (int) $output,
         };
 
         return response()->json(['output' => $output]);

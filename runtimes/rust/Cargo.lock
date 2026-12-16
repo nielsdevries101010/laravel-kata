@@ -1561,6 +1561,7 @@ name = "kata-bench-rust"
 version = "0.1.0"
 dependencies = [
  "laravel-rust",
+ "md-5",
  "mimalloc",
  "serde",
 ]

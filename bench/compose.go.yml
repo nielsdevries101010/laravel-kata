@@ -1,7 +1,7 @@
 # Laravel Go benchmark target, see docs/benchmark-plan.md
 #   docker compose -f bench/compose.go.yml up -d --build
 #   python3 bench/verify.py http://localhost:8104
-name: kata-bench
+name: kata-bench-go
 
 services:
   go:
