@@ -57,6 +57,30 @@ def host(source):
     return info
 
 
+def ramp_cell(rows, rates):
+    """The highest rate a target sustained: per pass, the last step that held and the one that did not."""
+    by_pass = collections.defaultdict(list)
+    for row in rows:
+        by_pass[row["repeat"]].append(row)
+    held = [max((row for row in steps if row["sustained"]), key=lambda row: row["rate_target"], default=None) for steps in by_pass.values()]
+    broke = [row for steps in by_pass.values() for row in steps if not row["sustained"]]
+    best = [row["rate_target"] if row else 0 for row in held]
+    middle = lambda key, rows: round(statistics.median(row[key] for row in rows), 2) if rows else None
+    return {
+        **{key: rows[0][key] for key in ("target", "workload", "variant", "n")},
+        "passes": len(by_pass),
+        "max_rate": statistics.median(best),
+        "max_rate_min": min(best),
+        "max_rate_max": max(best),
+        # Held the top step in the median pass: the real ceiling is higher than this ramp went
+        "capped": statistics.median(best) == rates[-1],
+        # Latency at the last rate that held, and the target's CPU at the first that did not
+        "p50_ms": middle("p50_ms", [row for row in held if row]),
+        "p95_ms": middle("p95_ms", [row for row in held if row]),
+        "cpu_pct_at_limit": middle("cpu_pct", [row for row in broke if row.get("cpu_pct") is not None]),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run_dir", type=pathlib.Path)
@@ -79,10 +103,18 @@ def main():
     if not passes:
         sys.exit("no results in this run")
 
+    manifest_file = args.run_dir / "run.json"
+    manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
+    rates = manifest.get("rates") or [manifest.get("rate")]
+    ramp = len(rates) > 1
+
     # One cell per target, workload and variant: the median pass, with the range across passes
     cells = []
     for rows in passes.values():
-        middle = lambda key: round(statistics.median(row[key] for row in rows), 2)
+        middle = lambda key, rows=rows: round(statistics.median(row[key] for row in rows), 2)
+        if ramp:
+            cells.append(ramp_cell(rows, rates))
+            continue
         cells.append({
             **{key: rows[0][key] for key in ("target", "workload", "variant", "n", "rate_target")},
             "passes": len(rows),
@@ -96,8 +128,6 @@ def main():
             "p99_ms": middle("p99_ms"),
         })
 
-    manifest_file = args.run_dir / "run.json"
-    manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
     duration = manifest.get("duration") or args.duration
     if not duration:
         sys.exit("this run has no run.json; pass --duration")
@@ -112,13 +142,14 @@ def main():
         "id": args.run_dir.name.removeprefix("bench-"),
         "source": args.source,
         "kind": args.kind,
+        "mode": "ramp" if ramp else "latency",
         "date": "-".join(stamp.groups()[:3]),
         "note": args.note,
         "commit": manifest.get("commit") or sh("git", "rev-parse", "--short", "HEAD"),
         "commit_dirty": manifest.get("commit_dirty", bool(sh("git", "status", "--porcelain", "--untracked-files=no"))),
         "host": host(args.source),
         "settings": {
-            "rate": manifest.get("rate") or next(c["rate_target"] for c in cells if isinstance(c["rate_target"], int)),
+            **({"steps": rates} if ramp else {"rate": rates[0] or next(c["rate_target"] for c in cells if isinstance(c["rate_target"], int))}),
             "duration": duration,
             "passes": max(cell["passes"] for cell in cells),
             "cpus": sorted(set(re.findall(r"cpus: ([\d.]+)", compose))),

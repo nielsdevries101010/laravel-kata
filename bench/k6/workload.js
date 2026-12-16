@@ -32,6 +32,8 @@ export default function () {
 export function handleSummary(data) {
     const metric = (name) => data.metrics[name]?.values ?? {};
     const duration = metric('http_req_duration');
+    const achieved = metric('http_reqs').rate ?? 0;
+    const failed = metric('http_req_failed').rate ?? 0;
 
     return {
         stdout: JSON.stringify({
@@ -41,8 +43,11 @@ export function handleSummary(data) {
             n: Number(N),
             repeat: Number(REPEAT),
             rate_target: VUS ? `${VUS} vus` : Number(RATE),
-            rate_achieved: Number((metric('http_reqs').rate ?? 0).toFixed(1)),
-            failed_pct: Number(((metric('http_req_failed').rate ?? 0) * 100).toFixed(2)),
+            rate_achieved: Number(achieved.toFixed(1)),
+            // The target kept up: nothing failed and at least 95% of the offered rate came back.
+            // Not judged on dropped iterations, k6 also drops a few while it starts its clients.
+            sustained: VUS ? null : failed === 0 && achieved >= 0.95 * Number(RATE),
+            failed_pct: Number((failed * 100).toFixed(2)),
             dropped: metric('dropped_iterations').count ?? 0,
             p50_ms: Number((duration.med ?? 0).toFixed(2)),
             p95_ms: Number((duration['p(95)'] ?? 0).toFixed(2)),

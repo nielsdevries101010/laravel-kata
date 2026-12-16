@@ -13,29 +13,39 @@ export interface Cell {
     workload: string
     variant: 'a' | 'b'
     n: number
-    rate_target: number | string
-    rate_achieved: number
-    failed_pct: number
-    dropped: number
+    // Latency runs: one fixed load per cell
+    rate_target?: number | string
+    rate_achieved?: number
+    failed_pct?: number
+    dropped?: number
     p50_ms: number
     // Present from runs with repeated passes: p50_ms is the median pass, these are the fastest and slowest
     passes?: number
     p50_min?: number
     p50_max?: number
     p95_ms: number
-    p99_ms: number
+    p99_ms?: number
+    // Ramp runs: the highest rate the target sustained (median pass, slowest and fastest pass).
+    // p50_ms and p95_ms are then the latency at that rate.
+    max_rate?: number
+    max_rate_min?: number
+    max_rate_max?: number
+    capped?: boolean
+    cpu_pct_at_limit?: number | null
 }
 
 export interface Run {
     id: string
     source: 'local' | 'circleci'
     kind: 'smoke' | 'result'
+    // Absent on runs published before ramps existed: those are latency runs
+    mode?: 'latency' | 'ramp'
     date: string
     note: string
     commit: string
     commit_dirty: boolean
     host: Record<string, string | null>
-    settings: { rate: number; duration: string; passes?: number; cpus: string[]; memory: string[] }
+    settings: { rate?: number; steps?: number[]; duration: string; passes?: number; cpus: string[]; memory: string[] }
     versions: Record<string, string | null>
     memory_after: Record<string, string>
     cells: Cell[]
