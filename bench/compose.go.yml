@@ -17,7 +17,7 @@ services:
       LOG_LEVEL: warning
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: "8000"
-      DATABASE_URL: mysql://sail:password@mysql:3306/bench
+      DATABASE_URL: mysql://sail:password@kata-bench-mysql:3306/bench
       DB_MAX_CONNECTIONS: "20"
       CACHE_STORE: memory
       GOMAXPROCS: "1"

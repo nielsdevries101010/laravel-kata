@@ -40,6 +40,7 @@ The Percona PMM container is opt-in: `docker compose --profile monitoring up -d`
 The same challenges, ported to [Laravel Rust](https://laravel.com/rust) and [Laravel Go](https://laravel.com/go), each in a naive and an optimised variant. No target is timed until it returns the same answer as the PHP reference.
 
 ```
+docker compose -f bench/compose.db.yml up -d
 ./bench/seed.sh
 docker compose -f bench/compose.php.yml up -d --build
 docker compose -f bench/compose.rust.yml up -d --build

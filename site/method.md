@@ -93,7 +93,8 @@ Each run stores, beside the timings:
 
 ```sh
 npm run restart                                          # dev stack, migrated and seeded
-./bench/seed.sh                                          # the pinned benchmark database
+docker compose -f bench/compose.db.yml up -d             # the benchmark's own MySQL and Redis
+./bench/seed.sh                                          # the benchmark database
 docker compose -f bench/compose.php.yml up -d --build
 docker compose -f bench/compose.rust.yml up -d --build
 docker compose -f bench/compose.go.yml up -d --build

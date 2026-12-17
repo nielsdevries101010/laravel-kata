@@ -62,7 +62,9 @@ return [
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-                PDO::ATTR_EMULATE_PREPARES => true, // This is required for the upsertPrototype method
+                // Required for the upsertPrototype method. The benchmark targets switch it off, which is Laravel's default:
+                // array_filter drops a false here and the framework's own default then applies
+                PDO::ATTR_EMULATE_PREPARES => env('DB_EMULATE_PREPARES', true),
             ]) : [],
         ],
 

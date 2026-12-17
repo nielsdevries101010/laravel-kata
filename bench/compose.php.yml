@@ -1,5 +1,5 @@
 # Production PHP targets. Usage: docker compose -f bench/compose.php.yml up -d --build
-# Needs the dev stack's MySQL (container kata-mysql, database `bench`, see bench/seed.sh).
+# Needs the benchmark database (bench/compose.db.yml, then bench/seed.sh).
 name: kata-bench-php
 
 x-target: &target

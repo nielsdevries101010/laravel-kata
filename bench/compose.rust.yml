@@ -1,7 +1,7 @@
 # Laravel Rust benchmark target, see docs/benchmark-plan.md
 #   docker compose -f bench/compose.rust.yml up -d --build
 #   python3 bench/verify.py http://localhost:8103
-# Needs the dev stack's MySQL (container kata-mysql, database `bench`, see bench/seed.sh).
+# Needs the benchmark database (bench/compose.db.yml, then bench/seed.sh).
 name: kata-bench-rust
 
 services:
@@ -20,7 +20,7 @@ services:
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: "8000"
       DB_CONNECTION: mysql
-      DATABASE_URL: mysql://sail:password@mysql:3306/bench
+      DATABASE_URL: mysql://sail:password@kata-bench-mysql:3306/bench
       DB_MAX_CONNECTIONS: "20"
       TOKIO_WORKER_THREADS: "1" # match the 1-CPU limit, as GOMAXPROCS=1 does for Go
       CACHE_STORE: memory

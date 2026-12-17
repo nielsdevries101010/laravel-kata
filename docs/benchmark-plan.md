@@ -186,7 +186,9 @@ Run shape as proposed: 30 s warm-up, 60 s measured, three repeats, report the me
 bench/
   workloads.json          spec and expected outputs (written from the PHP reference)
   verify.py               equivalence gate: bench/verify.py http://localhost:<port>
-  seed.sh                 creates and seeds the pinned `bench` database
+  compose.db.yml          the benchmark's own MySQL and Redis
+  seed.sh                 creates and seeds the `bench` database, then applies schema.sql
+  schema.sql              index on blogs.user_id and the scratch table for write workloads
   run.sh                  gates every target, then one k6 run per workload and variant
   k6/workload.js          fixed arrival rate scenario, JSON summary
   compose.php.yml         php-fpm (8101) and php-octane (8102)
@@ -333,7 +335,8 @@ Updated 2026-12-17. All four targets pass `bench/verify.py` for all eighteen wor
 | `go` | 8104 | `go.laravel.com` v0.3.0, Go 1.27.4, `GOMAXPROCS=1` | 48 MB |
 
 ```
-./bench/seed.sh                                         # once: pinned bench database
+docker compose -f bench/compose.db.yml up -d            # once: the benchmark's own MySQL and Redis
+./bench/seed.sh                                         # once: the bench database, index and scratch table
 docker compose -f bench/compose.php.yml up -d --build
 docker compose -f bench/compose.rust.yml up -d --build
 docker compose -f bench/compose.go.yml up -d --build

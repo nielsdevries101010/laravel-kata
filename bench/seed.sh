@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Create and seed the pinned `bench` database that every benchmark target reads.
-# Seeded in the testing environment so exchange rates come from the fixed 2024-01-31 snapshot.
+# Seed the `bench` database that every benchmark target reads, in the benchmark's own MySQL
+# (bench/compose.db.yml). Seeded in the testing environment so exchange rates come from the
+# fixed 2024-01-31 snapshot. Safe to rerun: it rebuilds the database from scratch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source .env
 
-docker exec kata-mysql mysql -uroot -p"$DB_ROOT_PASSWORD" -e \
-    "DROP DATABASE IF EXISTS bench; CREATE DATABASE bench; GRANT ALL PRIVILEGES ON bench.* TO '$DB_USERNAME'@'%';"
-docker exec -u sail -e DB_DATABASE=bench kata-laravel \
+mysql() { docker exec -i kata-bench-mysql mysql -uroot -ppassword "$@" 2> /dev/null; }
+
+mysql -e "DROP DATABASE IF EXISTS bench; CREATE DATABASE bench; GRANT ALL PRIVILEGES ON bench.* TO 'sail'@'%';"
+docker exec -u sail -e DB_HOST=kata-bench-mysql -e DB_DATABASE=bench -e DB_USERNAME=sail -e DB_PASSWORD=password kata-laravel \
     php artisan migrate:fresh --env=testing --database=mysql --seed --force --no-interaction
-docker exec kata-mysql mysql -uroot -p"$DB_ROOT_PASSWORD" -N -e \
-    "SELECT 'users', COUNT(*) FROM bench.users UNION SELECT 'blogs', COUNT(*) FROM bench.blogs UNION SELECT 'exchange_rates', COUNT(*) FROM bench.exchange_rates;"
+mysql bench < bench/schema.sql
+mysql -N -e "SELECT 'users', COUNT(*) FROM bench.users UNION SELECT 'blogs', COUNT(*) FROM bench.blogs UNION SELECT 'exchange_rates', COUNT(*) FROM bench.exchange_rates;"

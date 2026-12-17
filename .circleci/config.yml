@@ -156,7 +156,9 @@ jobs:
           command: ./bin/restart.sh
       - run:
           name: Pinned benchmark database
-          command: ./bench/seed.sh
+          command: |
+            docker compose -f bench/compose.db.yml up -d --wait
+            ./bench/seed.sh
       - run:
           name: Build and start the targets
           command: |
