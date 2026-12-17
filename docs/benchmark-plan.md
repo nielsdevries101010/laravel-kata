@@ -1,10 +1,10 @@
 # Laravel Kata as a PHP / Rust / Go benchmark
 
-Draft plan, 2026-12-16. Status: decisions in section 10 taken, first slice being scaffolded.
+Draft plan, 2026-12-16. Status: decisions in section 10 taken; eighteen workloads (twelve timed), four targets, the latency run and the throughput ramp are built. Sections 4 to 7 are the original proposal and differ from what was built where the later sections say so.
 
 ## 1. Summary
 
-Laravel shipped two new beta frameworks in December 2026: Laravel Rust (1 Dec) and Laravel Go (2 Dec). Several benchmarks already compare them with Laravel PHP, including Laravel's own. They all measure the same thing: one well-written read endpoint under load.
+Laravel shipped two new beta frameworks in December 2026: Laravel Rust (1 Dec) and Laravel Go (2 Dec). Several benchmarks already compare them with Laravel PHP, including Laravel's own. Most measure one small read-heavy application under load.
 
 Laravel Kata already holds something none of them have: every task exists twice, as a naive solution (A) and an optimised one (B), with an output-equivalence check between them. Porting that pairing to Rust and Go lets us ask questions nobody has published answers to:
 
@@ -134,7 +134,7 @@ All targets read one dedicated `bench` database, seeded once from the pinned tes
 | `Php.nativeSum` | CPU | Manual loop | Built-in | Shows where the language has no "slow path" |
 | `Sample.calculatePi` | CPU | 100k-term series | Constant | Direct port |
 | `Sample.memoryAllocation` | Allocation | As in PHP | As in PHP | Direct port |
-| `Concurrent.sequentialVsFork` | Concurrency | Sequential sleeps | Fan-out | `task::map` in Rust, `task.Map` in Go |
+| `Concurrent.sequentialVsProcess` | Concurrency | Sequential sleeps | Fan-out | `task::map` in Rust, `task.Map` in Go |
 
 Second version: `ExperimentA.inserts` and `ExperimentA.updates` for writes and upserts. They need per-request table isolation, so they come after the read path is stable.
 
@@ -147,7 +147,7 @@ Second version: `ExperimentA.inserts` and `ExperimentA.updates` for writes and u
 | `rust` | Laravel Rust, version pinned in `Cargo.lock`, `cargo build --release` |
 | `go` | Laravel Go, version pinned in `go.mod`, `go build` |
 
-All four run from one compose file with the same limits and settings:
+All four run with the same limits and settings (as built: one compose file per runtime, `bench/compose.*.yml`):
 
 - Same CPU and memory limit per container. Start with 1 CPU and 1 GiB.
 - `GOMAXPROCS` matched to the CPU limit. A published run showed Go's p99 going from about 57 ms to under 10 ms from this alone.
@@ -172,7 +172,7 @@ Per workload, variant and target:
 
 Each run stores an environment manifest beside the numbers: framework versions, runtime versions, limits, pool size, host and Docker settings.
 
-Run shape: 30 s warm-up, 60 s measured, three repeats, report the median and the spread.
+Run shape as proposed: 30 s warm-up, 60 s measured, three repeats, report the median and the spread. As built for smoke runs: no warm-up beyond the gate, 8 s per pass, three passes.
 
 ### Limits to state in every report
 
@@ -276,7 +276,7 @@ Phases 3 and 4 are independent and can run in parallel. Phase 3 is the largest a
 
 | # | Outcome | How we know |
 | --- | --- | --- |
-| 1 | One command from a fresh clone brings up all four targets and produces a result file | `npm run restart` then `artisan kata:bench --profile=smoke` exits 0 and writes JSON |
+| 1 | One command from a fresh clone brings up all four targets and produces a result file | `npm run restart`, the three `bench/compose.*.yml` files, then `./bench/run.sh` exits 0 and writes JSON |
 | 2 | No timing is reported for a wrong answer | Every reported cell has a matching output hash. A deliberate mismatch fails the run. |
 | 3 | Results repeat | Median p50 and peak RPS vary by less than 10% across three runs on the same machine |
 | 4 | Enough coverage to say something | 12 workloads, 2 variants, 4 targets in the first report |
@@ -323,7 +323,7 @@ Still open:
 
 ## 11. Status
 
-Updated 2026-12-16. All four targets pass `bench/verify.py` for all twelve workloads (82 of 82 checks each).
+Updated 2026-12-17. All four targets pass `bench/verify.py` for all eighteen workloads (128 of 128 checks each). Six were added on 2026-12-17 and are not timed yet: `Eloquent.selectColumns`, `Eloquent.chunkVersusChunkById`, `Eloquent.findVersusFindMany`, `Eloquent.groupByVersusLoop`, `Eloquent.modelsVersusToBase` and `Php.inArrayVersusIsset`.
 
 | Target | Port | Stack | Image |
 | --- | --- | --- | --- |
@@ -410,11 +410,14 @@ Decisions taken are in section 10.
 - Each run records its own manifest, and `bench/publish.py` carries it to the site.
 - The current numbers are the run files in `site/data/runs/`, shown on the site's Results page. The table above is the first twelve-workload pass and is kept for the record.
 - Throughput ramp: `bench/run.sh ramp 5s 3` climbs a ladder of rates per cell and stops at the first one not sustained (no failures and at least 95% of the offered rate). Target CPU is sampled at every step. First run covers `Bench.ping`, `MySql.orVersusIn`, `Eloquent.eagerLoading` and `Eloquent.getCollectionAverage`.
-- Ramp findings: the naive N+1 has the same ceiling on all four targets (50 to 60 req/s) because MySQL is full, at six to seven of eight cores in a probe by hand. The load generator runs out near 10,000 to 12,000 req/s, before Rust and Go do on a ping. PHP-FPM's throughput drops below its ceiling when overloaded.
+- Ramp findings: the naive N+1 held 50 req/s on all four targets and none held 100 (offered 100, each completed 50 to 60). MySQL was at six to seven of eight cores in a probe by hand, but three things qualify that: each count query is a full scan (no index on `blogs.user_id`), the dev MySQL logs every statement, and Octane's four workers at 80 ms a request explain its figure without the database. The load generator runs out near 10,000 to 12,000 req/s, before Rust and Go do on a ping. PHP-FPM's throughput drops below its ceiling when overloaded.
 
 ### Not done yet
 
-- The ramp for the other seven fixed-rate workloads.
+- Timing for the six newest workloads, and the ramp for every fixed-rate workload beyond the first four.
+- Open decisions on the pinned data: an index on `blogs.user_id` (each N+1 count query is a full scan without it), a fixed faker seed (text columns change on every reseed), and a scratch table for write workloads.
+- The dev MySQL logs every statement and has the performance schema on; a publishable run needs a plain one.
+- PHP runs with emulated prepares (`config/database.php`), which is not Laravel's default.
 - MySQL's CPU recorded per ramp step. It was only probed by hand.
 - The database and load generator on a separate machine from the targets.
 - Reporting each workload net of the target's ping time.

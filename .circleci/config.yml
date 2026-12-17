@@ -165,7 +165,7 @@ jobs:
             docker compose -f bench/compose.go.yml up -d --build
       - run:
           name: Gate and measure
-          command: ./bench/run.sh 50 15s
+          command: ./bench/run.sh 50 8s 3 # three passes: a single pass is too noisy to publish
       - run:
           name: Publish the run for the site
           command: |

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <!-- Source of public/og.png, the image shown when a page is shared. It carries no site name: the name is set at build time.
+       Rendered on macOS with: sips -s format png og.svg --out ../public/og.png && magick ../public/og.png -strip ../public/og.png
+       (ImageMagick's own SVG renderer drops the gradient; rsvg-convert or a browser also work.) -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="96" y1="187" x2="352" y2="443">
+      <stop offset="0" stop-color="#7950f2"/>
+      <stop offset="0.5" stop-color="#d6336c"/>
+      <stop offset="1" stop-color="#f76707"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#1b1b1f"/>
+  <!-- The bar mark from public/favicon.svg at four times the size -->
+  <rect x="96" y="187" width="256" height="256" rx="56" fill="url(#g)"/>
+  <rect x="152" y="307" width="36" height="80" rx="8" fill="#fff"/>
+  <rect x="206" y="243" width="36" height="144" rx="8" fill="#fff"/>
+  <rect x="260" y="275" width="36" height="112" rx="8" fill="#fff"/>
+  <text x="424" y="254" font-family="Arial" font-size="68" fill="#dfdfd6">Laravel PHP, Rust</text>
+  <text x="424" y="338" font-family="Arial" font-size="68" fill="#dfdfd6">and Go on the</text>
+  <text x="424" y="422" font-family="Arial" font-size="68" fill="#dfdfd6">same tasks</text>
+</svg>

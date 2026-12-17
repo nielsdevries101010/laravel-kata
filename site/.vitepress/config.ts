@@ -5,17 +5,20 @@ import { defineConfig } from 'vitepress'
 // GitHub Pages serves a project site under /<repo>/ and a custom domain at /.
 // The Pages workflow sets both from where the site is actually deployed, so no domain is assumed here.
 const origin = (process.env.SITE_URL ?? 'http://localhost:4173').replace(/\/$/, '')
-const base = process.env.SITE_BASE ?? '/'
+// SITE_BASE may come with or without its trailing slash
+const base = (process.env.SITE_BASE || '/').replace(/\/?$/, '/')
 const url = (path = '') => `${origin}${base}${path}`
 
 // The name and the domain are placeholders: SITE_NAME, SITE_URL and SITE_BASE set them at build time.
 const title = process.env.SITE_NAME || 'LaraWars'
 const description =
     'Laravel PHP, Laravel Rust and Laravel Go on the same tasks, each written badly and written well. An open, reproducible benchmark.'
-const repo = 'https://github.com/HendrikPrinsZA/laravel-kata'
+// A fork's Pages build links to the fork: GitHub Actions sets both of these
+export const repo = `https://github.com/${process.env.GITHUB_REPOSITORY || 'HendrikPrinsZA/laravel-kata'}`
+const branch = process.env.GITHUB_REF_NAME || 'main'
 
 export default defineConfig({
-    lang: 'en',
+    lang: 'en-GB',
     title,
     description,
     base,
@@ -28,7 +31,13 @@ export default defineConfig({
         ['meta', { name: 'theme-color', content: '#d6336c' }],
         ['meta', { property: 'og:type', content: 'website' }],
         ['meta', { property: 'og:site_name', content: title }],
-        ['meta', { name: 'twitter:card', content: 'summary' }],
+        ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
+        ['meta', { property: 'og:image', content: url('og.png') }],
+        ['meta', { property: 'og:image:width', content: '1200' }],
+        ['meta', { property: 'og:image:height', content: '630' }],
+        ['meta', { property: 'og:image:alt', content: 'Laravel PHP, Rust and Go on the same tasks' }],
+        ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+        ['meta', { name: 'twitter:image', content: url('og.png') }],
         [
             'script',
             { type: 'application/ld+json' },
@@ -57,12 +66,14 @@ export default defineConfig({
     },
 
     themeConfig: {
+        // 17 December 2026, the form the results tables use
+        lastUpdated: { formatOptions: { dateStyle: 'long', forceLocale: true } },
         logo: '/favicon.svg',
         nav: [
             { text: 'Results', link: '/results' },
             { text: 'Findings', link: '/findings' },
-            { text: 'Method', link: '/method' },
             { text: 'Workloads', link: '/workloads' },
+            { text: 'Method', link: '/method' },
             { text: 'Background', link: '/background' },
             { text: 'Roadmap', link: '/roadmap' },
         ],
@@ -72,8 +83,8 @@ export default defineConfig({
                 items: [
                     { text: 'Results', link: '/results' },
                     { text: 'Findings', link: '/findings' },
-                    { text: 'Method', link: '/method' },
                     { text: 'Workloads', link: '/workloads' },
+                    { text: 'Method', link: '/method' },
                 ],
             },
             {
@@ -87,7 +98,7 @@ export default defineConfig({
         ],
         socialLinks: [{ icon: 'github', link: repo }],
         search: { provider: 'local' },
-        editLink: { pattern: `${repo}/edit/main/site/:path`, text: 'Suggest a change to this page' },
+        editLink: { pattern: `${repo}/edit/${branch}/site/:path`, text: 'Suggest a change to this page' },
         footer: {
             message: 'Independent project. Not affiliated with or endorsed by Laravel. Laravel is a trademark of its owner.',
             copyright: 'Code and data released under the MIT License.',

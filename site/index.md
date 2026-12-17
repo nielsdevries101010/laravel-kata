@@ -1,14 +1,14 @@
 ---
 layout: home
 title: Laravel PHP vs Rust vs Go benchmark
-description: An open benchmark of Laravel PHP, Laravel Rust and Laravel Go. Every workload has a naive and an optimised solution, and no number counts until all of them return the same answer.
+description: An open benchmark of Laravel PHP, Laravel Rust and Laravel Go. Each workload has a naive and an optimised variant, and every target must return the same answer.
 
 hero:
-  text: Same task. Three runtimes. Written badly and written well.
-  tagline: An open benchmark of Laravel PHP, Laravel Rust and Laravel Go. No number counts until every runtime returns the same answer.
+  text: Same task. PHP, Rust and Go. Written badly and written well.
+  tagline: An open benchmark of Laravel on three runtimes and four targets. No target is timed on a workload until it returns the reference answer.
   actions:
     - theme: brand
-      text: See the first run
+      text: See the latest runs
       link: /results
     - theme: alt
       text: How it works
@@ -19,15 +19,19 @@ hero:
 
 features:
   - title: Naive against optimised
-    details: Every workload exists twice, as the code people write first and the code they should have written. That shows what bad code costs in each runtime, not only how fast good code can go.
+    details: Every workload has two variants, the code people write first and the code they should have written. That shows what bad code costs in each runtime, not only how fast good code can go.
+    link: /workloads
+    linkText: The workloads
   - title: Same answer, or no number
-    details: Each runtime must return exactly the expected output for every workload before it is timed. A wrong answer is skipped, never measured.
+    details: The equivalence gate comes before the stopwatch. A target that does not return exactly the reference answer for a workload is skipped on it, never measured.
+    link: /method
+    linkText: The method
   - title: Four targets, one database
-    details: PHP-FPM, Laravel Octane on FrankenPHP, Laravel Rust and Laravel Go, each held to one CPU and 1 GiB, all reading the same pinned MySQL data.
+    details: PHP-FPM, Octane on FrankenPHP, Laravel Rust and Laravel Go, each held to one CPU and 1 GiB, all reading the same MySQL database.
+    link: /background
+    linkText: Background
   - title: Numbers with a paper trail
-    details: Every run on this site names its source, commit, framework versions and limits. Only runs from sources we control are published.
-  - title: Reproducible
-    details: The workloads, the harness and the data are in one repository. Three commands bring up the targets and run the whole set.
-  - title: Early days
-    details: Laravel Rust and Laravel Go are 0.3 betas. So far there are smoke runs only. Read the numbers as a first look, not a verdict.
+    details: Every run names its source, commit, versions and limits, and can be rerun from one repository. So far there are smoke runs only. Read them as a first look, not a verdict.
+    link: /about
+    linkText: About the project
 ---

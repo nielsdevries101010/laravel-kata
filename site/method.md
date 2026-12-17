@@ -1,13 +1,15 @@
 ---
-title: Method
+title: Benchmark method
 description: How the benchmark works. One HTTP contract, an equivalence gate, four targets under the same limits, and an open load model.
 ---
 
 # Method
 
+Every workload is an HTTP endpoint. Each target has to return the right answer before it is timed, and all four run under the same limits. This page says how, and where the setup falls short.
+
 ## One contract
 
-Every workload is one HTTP endpoint with the same shape in every runtime:
+Every workload is one HTTP endpoint with the same shape on every target:
 
 ```
 GET /api/bench/{workload}/{variant}?n={1..1000}
@@ -15,8 +17,8 @@ GET /api/bench/{workload}/{variant}?n={1..1000}
 ```
 
 - `workload` names the task, for example `Eloquent.eagerLoading`.
-- `variant` is `a` for the naive solution or `b` for the optimised one.
-- `n` is the input size.
+- `variant` is `a` for the naive variant or `b` for the optimised one.
+- `n` is the input size: how many rows, items or tasks the workload handles. Two workloads ignore it, the ping and `Sample.calculatePi`. Each results table lists the `n` it used.
 
 Outputs are language-neutral. Decimals are strings with exactly six decimals, whole numbers are integers, strings are returned as they are.
 
@@ -24,7 +26,7 @@ Outputs are language-neutral. Decimals are strings with exactly six decimals, wh
 
 A spec file lists every workload, the allowed values of `n` and the expected output for each. The expected outputs come from the PHP implementation, which calls the original kata classes.
 
-Before any timing, each target is asked for every workload, variant and `n`. If an output differs from the spec, that workload is skipped on that target. No number is reported for a wrong answer.
+Before any timing, each target is asked for every workload, variant and `n`. If an output differs from the spec, that workload is skipped on that target and the other targets are still timed. No number is reported for a wrong answer.
 
 ## Four targets
 
@@ -33,22 +35,26 @@ Before any timing, each target is asked for every workload, variant and `n`. If 
 | `php-fpm` | PHP 8.5, nginx, 20 FPM workers, opcache on, no Xdebug |
 | `php-octane` | Laravel Octane on FrankenPHP in worker mode, 4 workers |
 | `rust` | Laravel Rust, release build with the starter's settings |
-| `go` | Laravel Go, with its default database behaviour |
+| `go` | Laravel Go, built with the flags Laravel's own benchmark app uses |
 
 All four:
 
 - are limited to one CPU and 1 GiB of memory;
 - run in production mode with debug off;
-- read the same MySQL 8.4 database, seeded once from a pinned snapshot so the data is identical on every reseed;
+- read the same MySQL 8.4 database, with row counts and exchange rates that are identical on every reseed;
 - have their framework version pinned in a lock file.
 
-Rust and Go are told to use one worker thread, to match the CPU limit.
+Rust and Go are told to use one worker thread, to match the CPU limit. No target runs entirely on its framework's defaults. [Findings](/findings#not-equal) lists every setting that differs.
+
+The database is the development stack's MySQL. It has no CPU limit, logs every statement and has the performance schema switched on, so it is slower than a production database would be.
 
 ## Load
 
-Load comes from k6 using an open model: requests arrive at a fixed rate whether or not earlier ones have finished. A slow target cannot hide its latency by slowing the load generator down.
+Load comes from k6 using an open model: requests arrive at a fixed rate whether or not earlier ones have finished. A slow target cannot hide its latency by slowing the load generator down. The model is open up to 500 requests in flight. Beyond that k6 drops new arrivals, and the ramp counts those as the target not keeping up.
 
-One workload is the exception and uses a single client sending requests back to back. [Findings](/findings#php-has-no-cheap-fan-out-inside-a-request) explains why.
+A latency run offers each cell 50 requests per second for 8 seconds, three times, and reports the median pass. There is no separate warm-up: the gate's requests come first.
+
+One workload is the exception and uses a single client sending requests back to back. [Findings](/findings#php-fan-out) explains why.
 
 Responses are requested uncompressed, because some servers compress by default.
 
@@ -57,9 +63,9 @@ Responses are requested uncompressed, because some servers compress by default.
 A fixed rate shows how long one request takes. The ramp shows how many requests per second a target can take.
 
 - Each cell is offered a ladder of rates, from 10 to 12,800 requests per second, for five seconds each.
-- A step is **sustained** when no request failed and at least 95% of the offered rate came back.
+- A step is **sustained** when no request failed and at least 95% of the offered rate came back. Latency is not part of the test: a target can sustain a step while answering slowly.
 - The ramp for a cell stops at the first step that is not sustained. The figure reported is the last step that was, so the real ceiling lies between that step and the next one.
-- The target's CPU is sampled during every step. If a target stops keeping up while it still has CPU to spare, something else gave out first: the database, a connection pool or the load generator. Those cells are marked `†`.
+- The target's CPU is sampled once, in the middle of every step. If a target stops keeping up while that sample is below 80% of its one CPU, something else gave out first: the database, a pool of connections or workers, or the load generator. Those cells are marked `†`.
 - A cell marked `≥` held the top step, so its ceiling is above what the ramp offered.
 
 The one-client workload is left out, because a ramp is a fixed arrival rate.
@@ -68,17 +74,20 @@ The one-client workload is left out, because a ramp is a fixed arrival rate.
 
 Each run stores, beside the timings:
 
-- the commit it was built from, and whether the tree was clean;
+- the commit checked out when the run started, and whether the tree was clean;
 - framework and toolchain versions;
 - the limits and load settings;
 - the source, and a generic description of the host.
 
 ## Limits to keep in mind
 
-- **Local runs are relative.** Docker Desktop on a laptop adds noise, and the load generator shares the machine.
+- **Local runs are relative.** Docker Desktop on a laptop adds noise, and the load generator and the database share the machine with the targets.
+- **The database is instrumented.** Statement logging and the performance schema are on. This matters most where the database is the limit, as on the naive N+1.
+- **Latency depends on the rate.** These targets answer faster when busier, so a latency figure holds for the rate it was measured at and no other.
 - **The dataset is small.** For some workloads the database round trip dominates.
 - **The frameworks are betas.** A number describes one version, not the framework.
-- **Out of the box.** Each framework runs with its default database behaviour unless a page says otherwise.
+- **Not all defaults.** Pool sizes, worker threads and PHP's prepared statements are set by this project, not left at each framework's default.
+- **The load generator's version is not pinned or recorded yet.**
 
 ## Run it yourself
 

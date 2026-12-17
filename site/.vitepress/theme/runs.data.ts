@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { repo } from '../config'
 
 // Every number on the site comes from a file in site/data/runs, written by bench/publish.py.
 // The build fails on anything that is not from a trusted source or has lost its provenance.
@@ -8,46 +9,46 @@ const TRUSTED_SOURCES = ['local', 'circleci']
 const KINDS = ['smoke', 'result']
 const REQUIRED = ['id', 'source', 'kind', 'date', 'commit', 'host', 'settings', 'versions', 'cells']
 
+// Columns, in order
+const TARGETS = { 'php-fpm': 'PHP-FPM', 'php-octane': 'Octane', rust: 'Rust', go: 'Go' }
+// Below this the target still had CPU to spare when it stopped keeping up
+const CPU_EXHAUSTED = 80
+
+// What the pages get: the figure a cell shows, already picked for the kind of run
 export interface Cell {
     target: string
     workload: string
     variant: 'a' | 'b'
     n: number
-    // Latency runs: one fixed load per cell
-    rate_target?: number | string
-    rate_achieved?: number
-    failed_pct?: number
-    dropped?: number
-    p50_ms: number
-    // Present from runs with repeated passes: p50_ms is the median pass, these are the fastest and slowest
-    passes?: number
-    p50_min?: number
-    p50_max?: number
-    p95_ms: number
-    p99_ms?: number
-    // Ramp runs: the highest rate the target sustained (median pass, slowest and fastest pass).
-    // p50_ms and p95_ms are then the latency at that rate.
-    max_rate?: number
-    max_rate_min?: number
-    max_rate_max?: number
+    // Latency runs: requests per second offered, or "1 vus" for one client sending back to back
+    load?: number | string
+    // Median pass, then the lowest and highest pass: median latency in ms, or in a ramp the highest rate held
+    value: number
+    low: number
+    high: number
+    // Ramp runs: the target held the top step
     capped?: boolean
-    cpu_pct_at_limit?: number | null
+    // Ramp runs: CPU % at the limit, only when the target had CPU to spare there
+    spare?: number
 }
 
 export interface Run {
     id: string
     source: 'local' | 'circleci'
     kind: 'smoke' | 'result'
-    // Absent on runs published before ramps existed: those are latency runs
-    mode?: 'latency' | 'ramp'
+    mode: 'latency' | 'ramp'
     date: string
     note: string
     commit: string
+    commit_url: string
     commit_dirty: boolean
+    // "1 CPU and 1 GiB of memory", from the Docker limits in settings
+    limits: string
     host: Record<string, string | null>
     settings: { rate?: number; steps?: number[]; duration: string; passes?: number; cpus: string[]; memory: string[] }
     versions: Record<string, string | null>
     memory_after: Record<string, string>
+    targets: Record<string, string>
     cells: Cell[]
 }
 
@@ -59,7 +60,8 @@ export { data }
 export default {
     watch: ['../../data/runs/*.json'],
     load(): Run[] {
-        return fs
+        // Every file is checked, whether or not a page shows it
+        const runs = fs
             .readdirSync(directory)
             .filter((file) => file.endsWith('.json'))
             .map((file) => {
@@ -74,10 +76,52 @@ export default {
                 if (!TRUSTED_SOURCES.includes(run.source)) fail(`untrusted source "${run.source}"`)
                 if (!KINDS.includes(run.kind)) fail(`unknown kind "${run.kind}"`)
                 if (run.kind === 'result' && run.commit_dirty) fail('a result must come from a clean commit')
+                if (!String(run.commit).trim()) fail('empty commit')
+                if (!Object.values(run.versions).some(Boolean)) fail('no versions')
+                for (const limit of ['cpus', 'memory']) {
+                    if (!Array.isArray(run.settings[limit]) || !run.settings[limit].some(Boolean)) fail(`missing limit "${limit}"`)
+                }
                 if (!Array.isArray(run.cells) || run.cells.length === 0) fail('no cells')
 
-                return run as Run
+                return run
             })
             .sort((a, b) => b.id.localeCompare(a.id))
+
+        // Runs published before ramps existed carry no mode: those are latency runs.
+        // Only the latest run of each mode is shown, so only that goes to the browser, with only the fields the pages read.
+        return (['ramp', 'latency'] as const).flatMap((mode) => {
+            const run = runs.find((candidate) => (candidate.mode ?? 'latency') === mode)
+            if (!run) return []
+            const cpus = run.settings.cpus.join('/')
+            // Docker writes 1 GiB as "1g"
+            const memory = run.settings.memory
+                .map((limit: string) => limit.replace(/^([\d.]+)([kmg])$/i, (_, amount, unit) => `${amount} ${unit.toUpperCase()}iB`))
+                .join('/')
+            const [value, low, high] = mode === 'ramp' ? ['max_rate', 'max_rate_min', 'max_rate_max'] : ['p50_ms', 'p50_min', 'p50_max']
+
+            return {
+                ...run,
+                mode,
+                date: new Date(run.date).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' }),
+                commit_url: `${repo}/commit/${run.commit}`,
+                limits: `${cpus} ${cpus === '1' ? 'CPU' : 'CPUs'} and ${memory} of memory`,
+                targets: TARGETS,
+                cells: run.cells.map((cell: Record<string, any>) => ({
+                    target: cell.target,
+                    workload: cell.workload,
+                    variant: cell.variant,
+                    n: cell.n,
+                    load: cell.rate_target,
+                    value: cell[value],
+                    // ponytail: a single pass has no range, so its figure stands in for both ends and the tables would
+                    // treat it as exact. Every published run has repeated passes; if a single-pass run is shown again,
+                    // make RunResults skip bold and factors for it.
+                    low: cell[low] ?? cell[value],
+                    high: cell[high] ?? cell[value],
+                    capped: cell.capped || undefined,
+                    spare: (cell.cpu_pct_at_limit ?? 100) < CPU_EXHAUSTED ? Math.round(cell.cpu_pct_at_limit) : undefined,
+                })),
+            }
+        })
     },
 }

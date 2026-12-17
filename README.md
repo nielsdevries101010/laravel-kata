@@ -6,7 +6,7 @@
     <img src="https://wakatime.com/badge/user/69e63dcc-57e6-4f88-914d-47f7875e06e1/project/87ef3f09-e831-47e5-8f10-99255f5649a8.svg" alt="wakatime">
   </a>
   <a href="https://codecov.io/github/HendrikPrinsZA/laravel-kata">
-    <img src="https://codecov.io/github/HendrikPrinsZA/laravel-kata/branch/main/graph/badge.svg?token=LH2CA7W0AT"/> 
+    <img src="https://codecov.io/github/HendrikPrinsZA/laravel-kata/branch/main/graph/badge.svg?token=LH2CA7W0AT"/>
   </a>
 </p>
 
@@ -44,7 +44,7 @@ The same challenges, ported to [Laravel Rust](https://laravel.com/rust) and [Lar
 docker compose -f bench/compose.php.yml up -d --build
 docker compose -f bench/compose.rust.yml up -d --build
 docker compose -f bench/compose.go.yml up -d --build
-./bench/run.sh 50 8s      # latency at a fixed rate
+./bench/run.sh 50 8s 3    # latency at a fixed rate, three passes
 ./bench/run.sh ramp 5s 3  # throughput ramp: the highest rate each target sustains
 ```
 
@@ -60,7 +60,7 @@ npm run site:dev
 npm run site:build
 ```
 
-Every number on the site comes from a file in `site/data/runs/`, written by `bench/publish.py` from a run of the harness. Only two sources are accepted, this project's local R&D machine and its CircleCI pipeline, and the build fails on anything else.
+Every figure in the site's results tables comes from a file in `site/data/runs/`, written by `bench/publish.py` from a run of the harness. Only two sources are accepted, this project's local R&D machine and its CircleCI pipeline, and the build fails on anything else.
 
 ```
 python3 bench/publish.py storage/app/laravel-kata/bench-<timestamp> --source local
