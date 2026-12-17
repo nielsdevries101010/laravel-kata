@@ -8,7 +8,8 @@ const origin = (process.env.SITE_URL ?? 'http://localhost:4173').replace(/\/$/, 
 const base = process.env.SITE_BASE ?? '/'
 const url = (path = '') => `${origin}${base}${path}`
 
-const title = 'LaraWars'
+// The name and the domain are placeholders: SITE_NAME, SITE_URL and SITE_BASE set them at build time.
+const title = process.env.SITE_NAME || 'LaraWars'
 const description =
     'Laravel PHP, Laravel Rust and Laravel Go on the same tasks, each written badly and written well. An open, reproducible benchmark.'
 const repo = 'https://github.com/HendrikPrinsZA/laravel-kata'
@@ -41,6 +42,7 @@ export default defineConfig({
         const pageTitle = page.title ? `${page.title} | ${title}` : title
         const pageDescription = page.frontmatter.description ?? description
 
+        if (page.frontmatter.hero) page.frontmatter.hero.name ??= title
         page.frontmatter.head ??= []
         page.frontmatter.head.push(
             ['link', { rel: 'canonical', href: url(path) }],

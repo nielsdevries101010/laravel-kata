@@ -4,7 +4,6 @@ title: Laravel PHP vs Rust vs Go benchmark
 description: An open benchmark of Laravel PHP, Laravel Rust and Laravel Go. Every workload has a naive and an optimised solution, and no number counts until all of them return the same answer.
 
 hero:
-  name: LaraWars
   text: Same task. Three runtimes. Written badly and written well.
   tagline: An open benchmark of Laravel PHP, Laravel Rust and Laravel Go. No number counts until every runtime returns the same answer.
   actions:

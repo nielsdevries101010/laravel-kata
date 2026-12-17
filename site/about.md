@@ -1,11 +1,11 @@
 ---
 title: About
-description: Who is behind LaraWars, how its data is controlled and how to contribute.
+description: Who is behind this benchmark, how its data is controlled and how to contribute.
 ---
 
 # About
 
-LaraWars is an independent, open-source project. It is not affiliated with or endorsed by Laravel.
+This benchmark is an independent, open-source project. It is not affiliated with or endorsed by Laravel.
 
 It grew out of [Laravel Kata](https://github.com/HendrikPrinsZA/laravel-kata), a collection of paired code challenges for practising fundamentals and exposing common mistakes. When Laravel released frameworks for Rust and Go, the same pairs became a way to compare runtimes on more than well-written code.
 

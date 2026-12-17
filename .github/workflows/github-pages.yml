@@ -42,7 +42,9 @@ jobs:
           cache: npm
       - name: Build site
         # Pages reports where the site will live: /<repo>/ for a project site, / for a custom domain
+        # SITE_NAME is an optional repository variable, the build has a default
         env:
+          SITE_NAME: ${{ vars.SITE_NAME }}
           SITE_URL: ${{ steps.pages.outputs.origin }}
           SITE_BASE: ${{ steps.pages.outputs.base_path }}/
         run: |

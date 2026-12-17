@@ -303,7 +303,7 @@ Decided on 2026-12-16:
 2. **First slice is three workloads** in all four targets, end to end, before widening to the twelve.
 3. **PHP targets are FPM and Octane on FrankenPHP.**
 
-4. **The public site is called LaraWars.** It lives in `site/`.
+4. **The public site's working name is LaraWars.** The name is a placeholder: it is set in one place (`SITE_NAME`, default `LaraWars`) and no page or domain depends on it. The site lives in `site/`.
 5. **CircleCI runs reach the site by hand.** The pipeline stores the run file as an artifact, and it is committed to `site/data/runs/` in a reviewed pull request.
 6. **Laravel Go runs out of the box.** No `interpolateParams`. The difference in how it talks to MySQL is stated next to the results.
 7. **Laravel Rust is built with the starter's defaults.** mimalloc, no release-profile overrides, as `laravel new --rust` gives a 0.3 app.
