@@ -11,4 +11,6 @@ mysql -e "DROP DATABASE IF EXISTS bench; CREATE DATABASE bench; GRANT ALL PRIVIL
 docker exec -u sail -e DB_HOST=kata-bench-mysql -e DB_DATABASE=bench -e DB_USERNAME=sail -e DB_PASSWORD=password kata-laravel \
     php artisan migrate:fresh --env=testing --database=mysql --seed --force --no-interaction
 mysql bench < bench/schema.sql
+# Cached values belong to the data they were read from
+docker exec kata-bench-redis redis-cli FLUSHALL > /dev/null
 mysql -N -e "SELECT 'users', COUNT(*) FROM bench.users UNION SELECT 'blogs', COUNT(*) FROM bench.blogs UNION SELECT 'exchange_rates', COUNT(*) FROM bench.exchange_rates;"

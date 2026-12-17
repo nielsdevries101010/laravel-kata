@@ -2,10 +2,12 @@
 #   docker compose -f bench/compose.db.yml up -d
 #   ./bench/seed.sh
 # MySQL runs on its defaults: no statement logging, no CPU limit. Nothing is published to the host.
+# The services are not called `mysql` and `redis`: a service's name is also its hostname on the
+# network, and on this one those two names belong to the dev stack's database and cache.
 name: kata-bench-db
 
 services:
-  mysql:
+  kata-bench-mysql:
     container_name: kata-bench-mysql
     image: mysql:8.4
     environment:
@@ -21,7 +23,7 @@ services:
       interval: 2s
       retries: 30
 
-  redis:
+  kata-bench-redis:
     container_name: kata-bench-redis
     image: redis:alpine
     networks: [sail]

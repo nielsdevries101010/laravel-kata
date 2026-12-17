@@ -7,6 +7,7 @@ FROM php:8.5-fpm-trixie AS fpm
 RUN apt-get update && apt-get install -y --no-install-recommends nginx unzip \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-install pdo_mysql pcntl sockets \
+    && pecl install redis && docker-php-ext-enable redis \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && rm /usr/local/etc/php-fpm.d/*
 COPY bench/php/php.ini $PHP_INI_DIR/conf.d/zz-bench.ini
@@ -28,6 +29,7 @@ CMD ["bash", "-c", "php-fpm & nginx -g 'daemon off;' & wait -n"]
 
 FROM dunglas/frankenphp:php8.5 AS octane
 RUN docker-php-ext-install pdo_mysql pcntl sockets \
+    && pecl install redis && docker-php-ext-enable redis \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY bench/php/php.ini $PHP_INI_DIR/conf.d/zz-bench.ini
 COPY --from=fpm /app /app

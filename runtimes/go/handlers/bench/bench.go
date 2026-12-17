@@ -21,10 +21,12 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
+	"go.laravel.com/str"
 	"go.laravel.com/task"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -37,24 +39,33 @@ type workload func(r *web.Request, n int) (any, error)
 
 // workloads maps workload => variant => implementation.
 var workloads = map[string]map[string]workload{
-	"Bench.ping":                     {"a": ping, "b": ping},
-	"MySql.orVersusIn":               {"a": orVersusIn(groupedSQL + orWhereSQL + groupBySQL), "b": orVersusIn(groupedSQL + inWhereSQL + groupBySQL)},
-	"MySql.orVersusInAggregate":      {"a": orVersusInAggregate(aggregateSQL + orWhereSQL), "b": orVersusInAggregate(aggregateSQL + inWhereSQL)},
-	"Eloquent.eagerLoading":          {"a": eagerLoadingA, "b": eagerLoadingB},
-	"Eloquent.getCollectionAverage":  {"a": getCollectionAverageA, "b": getCollectionAverageB},
-	"Eloquent.getCollectionCount":    {"a": getCollectionCountA, "b": getCollectionCountB},
-	"Eloquent.getCollectionUnique":   {"a": getCollectionUniqueA, "b": getCollectionUniqueB},
-	"Eloquent.getMaxVersusOrder":     {"a": getMaxVersusOrderA, "b": getMaxVersusOrderB},
-	"Eloquent.selectColumns":         {"a": selectColumnsA, "b": selectColumnsB},
-	"Eloquent.chunkVersusChunkById":  {"a": chunkVersusChunkByIDA, "b": chunkVersusChunkByIDB},
-	"Eloquent.findVersusFindMany":    {"a": findVersusFindManyA, "b": findVersusFindManyB},
-	"Eloquent.groupByVersusLoop":     {"a": groupByVersusLoopA, "b": groupByVersusLoopB},
-	"Eloquent.modelsVersusToBase":    {"a": modelsVersusToBaseA, "b": modelsVersusToBaseB},
-	"Php.nativeSum":                  {"a": nativeSumA, "b": nativeSumB},
-	"Php.inArrayVersusIsset":         {"a": inArrayVersusIssetA, "b": inArrayVersusIssetB},
-	"Sample.calculatePi":             {"a": calculatePiA, "b": calculatePiB},
-	"Sample.memoryAllocation":        {"a": memoryAllocationA, "b": memoryAllocationB},
-	"Concurrent.sequentialVsProcess": {"a": sequentialVsProcessA, "b": sequentialVsProcessB},
+	"Bench.ping":                         {"a": ping, "b": ping},
+	"MySql.orVersusIn":                   {"a": orVersusIn(groupedSQL + orWhereSQL + groupBySQL), "b": orVersusIn(groupedSQL + inWhereSQL + groupBySQL)},
+	"MySql.orVersusInAggregate":          {"a": orVersusInAggregate(aggregateSQL + orWhereSQL), "b": orVersusInAggregate(aggregateSQL + inWhereSQL)},
+	"Eloquent.eagerLoading":              {"a": eagerLoadingA, "b": eagerLoadingB},
+	"Eloquent.getCollectionAverage":      {"a": getCollectionAverageA, "b": getCollectionAverageB},
+	"Eloquent.getCollectionCount":        {"a": getCollectionCountA, "b": getCollectionCountB},
+	"Eloquent.getCollectionUnique":       {"a": getCollectionUniqueA, "b": getCollectionUniqueB},
+	"Eloquent.getMaxVersusOrder":         {"a": getMaxVersusOrderA, "b": getMaxVersusOrderB},
+	"Eloquent.selectColumns":             {"a": selectColumnsA, "b": selectColumnsB},
+	"Eloquent.chunkVersusChunkById":      {"a": chunkVersusChunkByIDA, "b": chunkVersusChunkByIDB},
+	"Eloquent.findVersusFindMany":        {"a": findVersusFindManyA, "b": findVersusFindManyB},
+	"Eloquent.groupByVersusLoop":         {"a": groupByVersusLoopA, "b": groupByVersusLoopB},
+	"Eloquent.modelsVersusToBase":        {"a": modelsVersusToBaseA, "b": modelsVersusToBaseB},
+	"Eloquent.withCount":                 {"a": eagerLoadingB, "b": withCountB},
+	"Eloquent.nestedEagerLoading":        {"a": nestedEagerLoadingA, "b": nestedEagerLoadingB},
+	"Eloquent.getCollectionRelatedCount": {"a": getCollectionRelatedCountA, "b": getCollectionRelatedCountB},
+	"Laravel.validation":                 {"a": validationA, "b": validationB},
+	"Write.insertRowsVersusBulk":         {"a": insertRowsVersusBulkA, "b": insertRowsVersusBulkB},
+	"Write.upsert":                       {"a": upsertA, "b": upsertB},
+	"Write.updateRowsVersusMass":         {"a": updateRowsVersusMassA, "b": updateRowsVersusMassB},
+	"Write.transactionAroundLoop":        {"a": insertRowsWith("txn", createRows), "b": transactionAroundLoopB},
+	"Cache.remember":                     {"a": rememberA, "b": rememberB},
+	"Php.nativeSum":                      {"a": nativeSumA, "b": nativeSumB},
+	"Php.inArrayVersusIsset":             {"a": inArrayVersusIssetA, "b": inArrayVersusIssetB},
+	"Sample.calculatePi":                 {"a": calculatePiA, "b": calculatePiB},
+	"Sample.memoryAllocation":            {"a": memoryAllocationA, "b": memoryAllocationB},
+	"Concurrent.sequentialVsProcess":     {"a": sequentialVsProcessA, "b": sequentialVsProcessB},
 }
 
 type input struct {
@@ -466,6 +477,344 @@ func modelsVersusToBaseB(r *web.Request, n int) (any, error) {
 	}
 
 	return rows, err
+}
+
+// Eloquent.withCount: variant a is eagerLoadingB, which loads every blog to
+// count them. Variant b asks the database for the counts.
+func withCountB(r *web.Request, n int) (any, error) {
+	users, err := model.Query[models.User]().Where("id", "<=", n).WithCount("blogs").Get(r)
+
+	total := 0
+	for _, user := range users {
+		total += user.BlogsCount
+	}
+
+	return total, err
+}
+
+// nestedEagerLoadingA reads each rate's currency and that currency's countries
+// with a query apiece. Laravel Go has no lazy loading, so both are explicit.
+func nestedEagerLoadingA(r *web.Request, n int) (any, error) {
+	found, err := rates(n).Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	var total int64
+	for _, rate := range found {
+		currency, err := model.Find[models.Currency](r, rate.TargetCurrencyID)
+		if err != nil {
+			return nil, err
+		}
+		countries, err := model.Related[models.Country](&currency, "countries").Get(r)
+		if err != nil {
+			return nil, err
+		}
+		for _, country := range countries {
+			total += country.ID
+		}
+	}
+
+	return total, nil
+}
+
+// nestedEagerLoadingB loads both levels with one extra query each.
+func nestedEagerLoadingB(r *web.Request, n int) (any, error) {
+	found, err := rates(n).With("target_currency.countries").Get(r)
+
+	var total int64
+	for _, rate := range found {
+		for _, country := range rate.TargetCurrency.Countries {
+			total += country.ID
+		}
+	}
+
+	return total, err
+}
+
+// getCollectionRelatedCountA loads every user, filters them in memory, then
+// loads the last one's blogs to count them.
+func getCollectionRelatedCountA(r *web.Request, n int) (any, error) {
+	users, err := model.Query[models.User]().Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	var last *models.User
+	for i := range users {
+		if users[i].ID <= int64(n) {
+			last = &users[i]
+		}
+	}
+	if last == nil {
+		return 0, nil
+	}
+
+	blogs, err := model.Related[models.Blog](last, "blogs").Get(r)
+
+	return len(blogs), err
+}
+
+// getCollectionRelatedCountB lets the database find the user and count.
+func getCollectionRelatedCountB(r *web.Request, n int) (any, error) {
+	user, err := model.Query[models.User]().Where("id", "<=", n).OrderByDesc("id").First(r)
+	if db.IsNotFound(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return model.Related[models.Blog](&user, "blogs").Count(r)
+}
+
+// Laravel.validation counts the invalid items in a list of n.
+
+type item struct {
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
+}
+
+func (i *item) Rules() validation.Rules {
+	return validation.For(i,
+		rule.Field(&i.Email, rule.Required, rule.Email),
+		rule.Field(&i.Name, rule.Required, rule.Max(50)),
+		rule.Field(&i.Quantity, rule.Required, rule.Min(1), rule.Max(5)),
+	)
+}
+
+type order struct {
+	Items []item `json:"items"`
+}
+
+func (o *order) Rules() validation.Rules {
+	return validation.For(o, rule.Field(&o.Items, rule.Required))
+}
+
+// items is getItems: every fifth email, every third name and two quantities in
+// seven are invalid.
+func items(n int) []item {
+	list := make([]item, n)
+	for index := range list {
+		i := index + 1
+		list[index] = item{Email: "user-" + strconv.Itoa(i) + "@example.com", Name: "Item " + strconv.Itoa(i), Quantity: i % 7}
+		if i%5 == 0 {
+			list[index].Email = "user-" + strconv.Itoa(i)
+		}
+		if i%3 == 0 {
+			list[index].Name = ""
+		}
+	}
+
+	return list
+}
+
+// validationA validates each item on its own.
+func validationA(r *web.Request, n int) (any, error) {
+	invalid := 0
+	for _, item := range items(n) {
+		failed, err := validation.Validate(r, &item)
+		if err != nil {
+			return nil, err
+		}
+		if len(failed) > 0 {
+			invalid++
+		}
+	}
+
+	return invalid, nil
+}
+
+// validationB validates the list in one pass. Errors are keyed
+// items.{index}.{field}, so it counts the distinct indexes.
+func validationB(r *web.Request, n int) (any, error) {
+	failed, err := validation.Validate(r, &order{Items: items(n)})
+
+	invalid := map[string]struct{}{}
+	for field := range failed.All() {
+		invalid[strings.Split(field, ".")[1]] = struct{}{}
+	}
+
+	return len(invalid), err
+}
+
+// Write: every request writes rows under a run id of its own in the shared
+// scratch table, reads their values back and deletes them.
+
+// withRun returns the digest of the run's values in position order.
+//
+// The work runs on a context the client cannot cancel. A request's own context
+// is cancelled when its client hangs up, which would stop the writes part-way
+// and could let a statement already on the wire land after the delete.
+func withRun(r *web.Request, write func(ctx context.Context, run string) error) (any, error) {
+	ctx := context.WithoutCancel(r)
+	run := str.UUID()
+	mine := model.Query[models.BenchWrite]().WhereEq("run", run)
+
+	err := write(ctx, run)
+	var values []string
+	if err == nil {
+		values, err = mine.OrderBy("position").Pluck[string](ctx, "value")
+	}
+
+	// The rows go even when a write failed.
+	if _, cleanupErr := mine.Delete(ctx); err == nil {
+		err = cleanupErr
+	}
+
+	return digest(values), err
+}
+
+// benchRows is getRows: positions 1 to count, values {prefix}-1, {prefix}-2, ...
+func benchRows(run string, count int, prefix string) []models.BenchWrite {
+	rows := make([]models.BenchWrite, count)
+	for i := range rows {
+		rows[i] = models.BenchWrite{Run: run, Position: i + 1, Value: prefix + "-" + strconv.Itoa(i+1)}
+	}
+
+	return rows
+}
+
+// createRows inserts one row per statement.
+func createRows(ctx context.Context, rows []models.BenchWrite) error {
+	for i := range rows {
+		if err := model.Create(ctx, &rows[i]); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func insertRowsWith(prefix string, insert func(context.Context, []models.BenchWrite) error) workload {
+	return func(r *web.Request, n int) (any, error) {
+		return withRun(r, func(ctx context.Context, run string) error { return insert(ctx, benchRows(run, n, prefix)) })
+	}
+}
+
+var (
+	insertRowsVersusBulkA = insertRowsWith("row", createRows)
+	insertRowsVersusBulkB = insertRowsWith("row", model.InsertMany[models.BenchWrite])
+)
+
+// upsertA looks each row up, then inserts or updates it. Half exist already.
+func upsertA(r *web.Request, n int) (any, error) {
+	return withRun(r, func(ctx context.Context, run string) error {
+		if err := model.InsertMany(ctx, benchRows(run, (n+1)/2, "old")); err != nil {
+			return err
+		}
+		for _, row := range benchRows(run, n, "new") {
+			_, _, err := model.UpdateOrCreate[models.BenchWrite](ctx,
+				db.Values{"run": row.Run, "position": row.Position},
+				db.Values{"value": row.Value},
+			)
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}
+
+// upsertB is one statement for all rows.
+func upsertB(r *web.Request, n int) (any, error) {
+	return withRun(r, func(ctx context.Context, run string) error {
+		if err := model.InsertMany(ctx, benchRows(run, (n+1)/2, "old")); err != nil {
+			return err
+		}
+		_, err := model.Upsert(ctx, benchRows(run, n, "new"), []string{"run", "position"}, "value")
+
+		return err
+	})
+}
+
+// updateRowsVersusMassA loads the models and updates each one.
+func updateRowsVersusMassA(r *web.Request, n int) (any, error) {
+	return withRun(r, func(ctx context.Context, run string) error {
+		if err := model.InsertMany(ctx, benchRows(run, n, "old")); err != nil {
+			return err
+		}
+		rows, err := model.Query[models.BenchWrite]().WhereEq("run", run).Get(ctx)
+		if err != nil {
+			return err
+		}
+		for i := range rows {
+			if err := model.Update(ctx, &rows[i], db.Values{"value": "done"}); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}
+
+// updateRowsVersusMassB is one update statement.
+func updateRowsVersusMassB(r *web.Request, n int) (any, error) {
+	return withRun(r, func(ctx context.Context, run string) error {
+		if err := model.InsertMany(ctx, benchRows(run, n, "old")); err != nil {
+			return err
+		}
+		_, err := model.Query[models.BenchWrite]().WhereEq("run", run).Update(ctx, db.Values{"value": "done"})
+
+		return err
+	})
+}
+
+// Write.transactionAroundLoop: variant a is one insert per row, each committed
+// on its own. Variant b runs the same loop inside one transaction.
+func transactionAroundLoopB(r *web.Request, n int) (any, error) {
+	return withRun(r, func(ctx context.Context, run string) error {
+		return db.Transaction(ctx, func(ctx context.Context) error {
+			return createRows(ctx, benchRows(run, n, "txn"))
+		})
+	})
+}
+
+// Cache.remember sums the currency ids of n exchange rates looked up by id.
+
+// cachedRate is what a lookup returns and what variant b caches.
+type cachedRate struct {
+	Code     string    `json:"code"`
+	Date     date.Date `json:"date"`
+	Currency int64     `json:"currency"`
+}
+
+func lookupRate(ctx context.Context, id int64) (cachedRate, error) {
+	rate, err := model.Find[models.ExchangeRate](ctx, id)
+
+	return cachedRate{Code: rate.TargetCurrencyCode, Date: rate.Date, Currency: rate.TargetCurrencyID}, err
+}
+
+// rememberA queries every time.
+func rememberA(r *web.Request, n int) (any, error) {
+	var total int64
+	for _, id := range spreadIDs(n) {
+		rate, err := lookupRate(r, id)
+		if err != nil {
+			return nil, err
+		}
+		total += rate.Currency
+	}
+
+	return total, nil
+}
+
+// rememberB reads through the cache store (Redis, see bench/compose.go.yml).
+func rememberB(r *web.Request, n int) (any, error) {
+	var total int64
+	for _, id := range spreadIDs(n) {
+		rate, err := cache.Remember(r, "rate:"+strconv.FormatInt(id, 10), 24*time.Hour, func(ctx context.Context) (cachedRate, error) {
+			return lookupRate(ctx, id)
+		})
+		if err != nil {
+			return nil, err
+		}
+		total += rate.Currency
+	}
+
+	return total, nil
 }
 
 // Php

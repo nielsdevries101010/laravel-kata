@@ -1,5 +1,6 @@
 <?php
 
+use App\Challenges\A\Cache;
 use App\Challenges\A\CleanCode;
 use App\Challenges\A\CleanCodeDatabase;
 use App\Challenges\A\Concurrent;
@@ -10,6 +11,7 @@ use App\Challenges\A\MySql;
 use App\Challenges\A\Php;
 use App\Challenges\A\Sample;
 use App\Challenges\A\Silly;
+use App\Challenges\A\Write;
 use App\KataChallenge;
 
 $challengeClasses = [
@@ -22,6 +24,8 @@ $challengeClasses = [
     CleanCodeDatabase::class,
     Silly::class,
     ExperimentA::class,
+    Write::class,
+    Cache::class,
     // Concurrent::class,
 ];
 

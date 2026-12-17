@@ -91,6 +91,24 @@ class Eloquent extends AEloquent
             ->all();
     }
 
+    public function withCount(int $iteration): int
+    {
+        return User::withCount('blogs')
+            ->where('id', '<=', $iteration)
+            ->get()
+            ->sum('blogs_count');
+    }
+
+    public function nestedEagerLoading(int $iteration): int
+    {
+        $total = 0;
+        foreach (ExchangeRate::with('targetCurrency.countries')->where('id', '<=', $iteration)->get() as $rate) {
+            $total += $rate->targetCurrency->countries->sum('id');
+        }
+
+        return $total;
+    }
+
     public function modelsVersusToBase(int $iteration): array
     {
         return ExchangeRate::where('id', '<=', $iteration)

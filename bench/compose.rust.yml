@@ -23,7 +23,9 @@ services:
       DATABASE_URL: mysql://sail:password@kata-bench-mysql:3306/bench
       DB_MAX_CONNECTIONS: "20"
       TOKIO_WORKER_THREADS: "1" # match the 1-CPU limit, as GOMAXPROCS=1 does for Go
-      CACHE_STORE: memory
+      CACHE_STORE: redis
+      CACHE_PREFIX: kata_bench_rust_ # targets never share cache entries
+      REDIS_URL: redis://kata-bench-redis:6379
     cpus: 1
     mem_limit: 1g
     networks:

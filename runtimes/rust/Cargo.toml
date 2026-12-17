@@ -8,7 +8,8 @@ publish = false
 [dependencies]
 # Exact pin: the framework is a beta and results are only comparable per version.
 # No default features: this is an API-only app, so no Inertia and no MiniJinja views.
-laravel-rust = { version = "=0.3.0", default-features = false, features = ["database-mysql"] }
+# `redis` is the cache store Cache.remember reads through (bench/compose.rust.yml).
+laravel-rust = { version = "=0.3.0", default-features = false, features = ["database-mysql", "redis"] }
 # Already in the framework's dependency tree; the framework has no md5 helper of its own.
 md-5 = "0.11"
 mimalloc = "0.1"

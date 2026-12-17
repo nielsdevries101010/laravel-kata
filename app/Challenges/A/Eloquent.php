@@ -152,6 +152,30 @@ class Eloquent extends KataChallenge
     }
 
     /**
+     * Count each user's blogs: load every blog to count them in memory
+     */
+    public function withCount(int $iteration): int
+    {
+        return User::with('blogs')
+            ->where('id', '<=', $iteration)
+            ->get()
+            ->sum(fn (User $user) => $user->blogs->count());
+    }
+
+    /**
+     * Read a relation of a relation for every row: two lazy loads per row
+     */
+    public function nestedEagerLoading(int $iteration): int
+    {
+        $total = 0;
+        foreach (ExchangeRate::where('id', '<=', $iteration)->get() as $rate) {
+            $total += $rate->targetCurrency->countries->sum('id');
+        }
+
+        return $total;
+    }
+
+    /**
      * Distinct ids between 1 and 1000, in no particular order
      */
     protected function getSpreadIds(int $iteration): array

@@ -6,16 +6,17 @@ use std::collections::HashSet;
 use std::hint::black_box;
 
 use laravel::db::col;
+use laravel::model::{create, row, update};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::stream::TryStreamExt;
 use laravel::time::civil::Date;
-use laravel::validation::invalid;
-use laravel::{db, task};
+use laravel::validation::{Validate, ValidationError, invalid};
+use laravel::{cache, db, task};
 use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Blog, ExchangeRate, User};
+use crate::models::{BenchWrite, Blog, Currency, ExchangeRate, User};
 
 // An unknown workload or variant fails to parse, which the framework answers with a 404.
 #[derive(Deserialize)]
@@ -46,6 +47,24 @@ pub enum Workload {
     GroupByVersusLoop,
     #[serde(rename = "Eloquent.modelsVersusToBase")]
     ModelsVersusToBase,
+    #[serde(rename = "Eloquent.withCount")]
+    WithCount,
+    #[serde(rename = "Eloquent.nestedEagerLoading")]
+    NestedEagerLoading,
+    #[serde(rename = "Eloquent.getCollectionRelatedCount")]
+    CollectionRelatedCount,
+    #[serde(rename = "Laravel.validation")]
+    Validation,
+    #[serde(rename = "Write.insertRowsVersusBulk")]
+    InsertRowsVersusBulk,
+    #[serde(rename = "Write.upsert")]
+    Upsert,
+    #[serde(rename = "Write.updateRowsVersusMass")]
+    UpdateRowsVersusMass,
+    #[serde(rename = "Write.transactionAroundLoop")]
+    TransactionAroundLoop,
+    #[serde(rename = "Cache.remember")]
+    Remember,
     #[serde(rename = "Php.nativeSum")]
     NativeSum,
     #[serde(rename = "Php.inArrayVersusIsset")]
@@ -147,6 +166,41 @@ pub async fn show(
         (Workload::GroupByVersusLoop, Variant::B) => Output::Summaries(summaries_by_group(n).await?),
         (Workload::ModelsVersusToBase, Variant::A) => Output::Rows(rows_from_models(n).await?),
         (Workload::ModelsVersusToBase, Variant::B) => Output::Rows(rows_from_table(n).await?),
+        // Variant a is the eager load of Eloquent.eagerLoading: every blog is hydrated to be counted.
+        (Workload::WithCount, Variant::A) => Output::Total(eager(n).await?),
+        (Workload::WithCount, Variant::B) => Output::Total(blog_counts(n).await?),
+        (Workload::NestedEagerLoading, Variant::A) => Output::Total(countries_per_rate(n).await?),
+        (Workload::NestedEagerLoading, Variant::B) => Output::Total(countries_eager(n).await?),
+        (Workload::CollectionRelatedCount, Variant::A) => Output::Total(related_count_in_memory(n).await?),
+        (Workload::CollectionRelatedCount, Variant::B) => Output::Total(related_count_in_sql(n).await?),
+        (Workload::Validation, Variant::A) => Output::Total(invalid_one_by_one(n).await?),
+        (Workload::Validation, Variant::B) => Output::Total(invalid_in_one_pass(n).await?),
+        (Workload::InsertRowsVersusBulk, Variant::A) => {
+            with_run(move |run| async move { create_rows(&run, bench_rows(n, "row")).await }).await?
+        }
+        (Workload::InsertRowsVersusBulk, Variant::B) => {
+            with_run(move |run| async move { insert_rows(&run, bench_rows(n, "row")).await }).await?
+        }
+        (Workload::Upsert, Variant::A) => with_run(move |run| async move { upsert_one_by_one(&run, n).await }).await?,
+        (Workload::Upsert, Variant::B) => with_run(move |run| async move { upsert_at_once(&run, n).await }).await?,
+        (Workload::UpdateRowsVersusMass, Variant::A) => {
+            with_run(move |run| async move { update_one_by_one(&run, n).await }).await?
+        }
+        (Workload::UpdateRowsVersusMass, Variant::B) => {
+            with_run(move |run| async move { update_at_once(&run, n).await }).await?
+        }
+        // Variant a commits every insert on its own; variant b runs the same loop in one transaction.
+        (Workload::TransactionAroundLoop, Variant::A) => {
+            with_run(move |run| async move { create_rows(&run, bench_rows(n, "txn")).await }).await?
+        }
+        (Workload::TransactionAroundLoop, Variant::B) => {
+            with_run(move |run| async move {
+                db::transaction(async |_| create_rows(&run, bench_rows(n, "txn")).await).await
+            })
+            .await?
+        }
+        (Workload::Remember, Variant::A) => Output::Total(lookup_every_time(n).await?),
+        (Workload::Remember, Variant::B) => Output::Total(lookup_through_cache(n).await?),
         (Workload::NativeSum, Variant::A) => Output::Total(sum_with_loop(n)),
         (Workload::InArrayVersusIsset, Variant::A) => Output::Total(count_with_scan(n)),
         (Workload::InArrayVersusIsset, Variant::B) => Output::Total(count_with_set(n)),
@@ -476,6 +530,238 @@ async fn rows_from_table(n: u32) -> laravel::Result<Vec<RateRow>> {
     }
 
     Ok(rows)
+}
+
+// App\Challenges\B\Eloquent::withCount: the database counts each user's blogs.
+async fn blog_counts(n: u32) -> laravel::Result<u64> {
+    let users = User::query().filter(User::id.le(u64::from(n))).with_count(User::blogs).get().await?;
+
+    Ok(users.iter().map(|user| user.blogs.count() as u64).sum())
+}
+
+// App\Challenges\A\Eloquent::nestedEagerLoading. Laravel Rust has no lazy loading, so each rate's
+// currency and that currency's countries are read with a query apiece, as Eloquent's lazy loads do.
+async fn countries_per_rate(n: u32) -> laravel::Result<u64> {
+    let mut total = 0;
+    for rate in rates(n).get().await? {
+        let currency = Currency::find_or_fail(rate.target_currency_id).await?;
+        total += currency.countries().get().await?.iter().map(|country| country.id).sum::<u64>();
+    }
+
+    Ok(total)
+}
+
+// App\Challenges\B\Eloquent::nestedEagerLoading: both levels loaded with one extra query each.
+async fn countries_eager(n: u32) -> laravel::Result<u64> {
+    let found = rates(n).with(ExchangeRate::target_currency.with(Currency::countries)).get().await?;
+
+    Ok(found.iter().flat_map(|rate| rate.target_currency.countries.iter()).map(|country| country.id).sum())
+}
+
+// App\Challenges\A\Eloquent::getCollectionRelatedCount: load every user, filter in memory, then load
+// the last one's blogs to count them.
+async fn related_count_in_memory(n: u32) -> laravel::Result<u64> {
+    let users = User::all().await?;
+    let Some(user) = users.iter().filter(|user| user.id <= u64::from(n)).last() else {
+        return Ok(0);
+    };
+
+    Ok(user.blogs().get().await?.len() as u64)
+}
+
+// App\Challenges\B\Eloquent::getCollectionRelatedCount: the database finds the user and counts.
+async fn related_count_in_sql(n: u32) -> laravel::Result<u64> {
+    let user = User::query().filter(User::id.le(u64::from(n))).order_by(User::id.desc()).first().await?;
+
+    match user {
+        Some(user) => user.blogs().count().await,
+        None => Ok(0),
+    }
+}
+
+// App\Challenges\A\Laravel::ITEM_RULES. `Deserialize` because a `Validate` struct that nests this one
+// (`Order`) requires it of its field types.
+#[derive(Deserialize, Validate)]
+struct Item {
+    #[validate(required, email)]
+    email: String,
+    #[validate(required, max_length(50))]
+    name: String,
+    #[validate(required, min_value(1), max_value(5))]
+    quantity: u32,
+}
+
+#[derive(Validate)]
+struct Order {
+    #[validate(required)]
+    items: Vec<Item>,
+}
+
+/// `getItems`: every fifth email, every third name and two quantities in seven are invalid.
+fn items(n: u32) -> Vec<Item> {
+    (1..=n)
+        .map(|i| Item {
+            email: if i % 5 == 0 { format!("user-{i}") } else { format!("user-{i}@example.com") },
+            name: if i % 3 == 0 { String::new() } else { format!("Item {i}") },
+            quantity: i % 7,
+        })
+        .collect()
+}
+
+// App\Challenges\A\Laravel::validation: validate each item on its own.
+async fn invalid_one_by_one(n: u32) -> laravel::Result<u64> {
+    let mut invalid = 0;
+    for item in items(n) {
+        match item.validate().await {
+            Ok(()) => {}
+            Err(ValidationError::Invalid(_)) => invalid += 1,
+            Err(ValidationError::Failed(error)) => return Err(error),
+        }
+    }
+
+    Ok(invalid)
+}
+
+// App\Challenges\B\Laravel::validation: validate the list in one pass. Errors are keyed
+// items.{index}.{field}, so count the distinct indexes.
+async fn invalid_in_one_pass(n: u32) -> laravel::Result<u64> {
+    match (Order { items: items(n) }).validate().await {
+        Ok(()) => Ok(0),
+        Err(ValidationError::Invalid(errors)) => {
+            let indexes: HashSet<String> = errors
+                .errors()
+                .into_iter()
+                .filter_map(|(field, _)| field.split('.').nth(1).map(str::to_string))
+                .collect();
+
+            Ok(indexes.len() as u64)
+        }
+        Err(ValidationError::Failed(error)) => Err(error),
+    }
+}
+
+/// App\Challenges\A\Write::withRun: write under a run id of our own in the shared scratch table,
+/// read the values back in position order and delete the rows again.
+///
+/// The work runs as a spawned task. A handler is dropped where it stands when its client hangs up,
+/// which would skip the delete; a spawned task runs to its end whether or not anyone is waiting.
+async fn with_run<F>(write: impl FnOnce(String) -> F + Send + 'static) -> laravel::Result<Output>
+where
+    F: Future<Output = laravel::Result<()>> + Send + 'static,
+{
+    task::spawn(async move {
+        let run = laravel::str::uuid().to_string();
+        let mine = BenchWrite::query().filter(BenchWrite::run.eq(run.as_str()));
+
+        let values = match write(run.clone()).await {
+            Ok(()) => mine.clone().order_by(BenchWrite::position).pluck(BenchWrite::value).await,
+            Err(error) => Err(error),
+        };
+        mine.delete().await?;
+
+        Ok(Output::Text(md5_hex(&values?.join("|"))))
+    })
+    .await?
+}
+
+/// `getRows`: positions 1 to count with the values {prefix}-1, {prefix}-2, ...
+fn bench_rows(count: u32, prefix: &str) -> Vec<(i32, String)> {
+    (1..=count as i32).map(|position| (position, format!("{prefix}-{position}"))).collect()
+}
+
+/// One insert per row.
+async fn create_rows(run: &str, rows: Vec<(i32, String)>) -> laravel::Result<()> {
+    for (position, value) in rows {
+        create!(BenchWrite { run, position, value }).await?;
+    }
+
+    Ok(())
+}
+
+/// One insert for all rows.
+async fn insert_rows(run: &str, rows: Vec<(i32, String)>) -> laravel::Result<()> {
+    BenchWrite::insert(rows.into_iter().map(|(position, value)| row!(BenchWrite { run, position, value }))).await?;
+
+    Ok(())
+}
+
+// App\Challenges\A\Write::upsert: half the rows exist; look each one up, then insert or update it.
+async fn upsert_one_by_one(run: &str, n: u32) -> laravel::Result<()> {
+    insert_rows(run, bench_rows(n.div_ceil(2), "old")).await?;
+
+    for (position, value) in bench_rows(n, "new") {
+        BenchWrite::update_or_create(
+            BenchWrite::run.eq(run) & BenchWrite::position.eq(position),
+            create!(BenchWrite { value, .. }),
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+// App\Challenges\B\Write::upsert: one statement for all rows.
+async fn upsert_at_once(run: &str, n: u32) -> laravel::Result<()> {
+    insert_rows(run, bench_rows(n.div_ceil(2), "old")).await?;
+
+    let rows = bench_rows(n, "new").into_iter().map(|(position, value)| row!(BenchWrite { run, position, value }));
+    BenchWrite::upsert(rows, (BenchWrite::run, BenchWrite::position), [BenchWrite::value]).await?;
+
+    Ok(())
+}
+
+// App\Challenges\A\Write::updateRowsVersusMass: load the models and update each one.
+async fn update_one_by_one(run: &str, n: u32) -> laravel::Result<()> {
+    insert_rows(run, bench_rows(n, "old")).await?;
+
+    for mut row in BenchWrite::query().filter(BenchWrite::run.eq(run)).get().await? {
+        update!(row { value: "done" }).await?;
+    }
+
+    Ok(())
+}
+
+// App\Challenges\B\Write::updateRowsVersusMass: one update statement.
+async fn update_at_once(run: &str, n: u32) -> laravel::Result<()> {
+    insert_rows(run, bench_rows(n, "old")).await?;
+
+    update!(BenchWrite::query().filter(BenchWrite::run.eq(run)) { value: "done" }).await?;
+
+    Ok(())
+}
+
+/// What a lookup returns and what variant b of Cache.remember caches: plain values, not the model.
+#[derive(Serialize, Deserialize)]
+struct CachedRate {
+    code: String,
+    date: Date,
+    currency: u64,
+}
+
+async fn lookup_rate(id: u64) -> laravel::Result<CachedRate> {
+    let rate = ExchangeRate::find_or_fail(id).await?;
+
+    Ok(CachedRate { code: rate.target_currency_code, date: rate.date, currency: rate.target_currency_id })
+}
+
+// App\Challenges\A\Cache::remember: a query every time.
+async fn lookup_every_time(n: u32) -> laravel::Result<u64> {
+    let mut total = 0;
+    for id in spread_ids(n) {
+        total += lookup_rate(id).await?.currency;
+    }
+
+    Ok(total)
+}
+
+// App\Challenges\B\Cache::remember: read through the cache store (Redis, see bench/compose.rust.yml).
+async fn lookup_through_cache(n: u32) -> laravel::Result<u64> {
+    let mut total = 0;
+    for id in spread_ids(n) {
+        total += cache::remember(&format!("rate:{id}"), 1.day(), async || lookup_rate(id).await).await?.currency;
+    }
+
+    Ok(total)
 }
 
 /// `range(0, min($iteration, 1000))`. `black_box` keeps the list a real allocation: without it

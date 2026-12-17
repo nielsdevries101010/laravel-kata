@@ -19,7 +19,9 @@ services:
       SERVER_PORT: "8000"
       DATABASE_URL: mysql://sail:password@kata-bench-mysql:3306/bench
       DB_MAX_CONNECTIONS: "20"
-      CACHE_STORE: memory
+      CACHE_STORE: redis
+      CACHE_PREFIX: kata_bench_go_ # targets never share cache entries
+      REDIS_URL: redis://kata-bench-redis:6379
       GOMAXPROCS: "1"
     cpus: 1
     mem_limit: 1g

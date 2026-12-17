@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Challenges\A\Cache;
 use App\Challenges\A\Concurrent;
 use App\Challenges\A\Eloquent;
+use App\Challenges\A\Laravel;
 use App\Challenges\A\MySql;
 use App\Challenges\A\Php;
 use App\Challenges\A\Sample;
+use App\Challenges\A\Write;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -34,6 +37,15 @@ class BenchController extends Controller
         'Eloquent.findVersusFindMany' => [Eloquent::class, 'findVersusFindMany'],
         'Eloquent.groupByVersusLoop' => [Eloquent::class, 'groupByVersusLoop'],
         'Eloquent.modelsVersusToBase' => [Eloquent::class, 'modelsVersusToBase'],
+        'Eloquent.withCount' => [Eloquent::class, 'withCount'],
+        'Eloquent.nestedEagerLoading' => [Eloquent::class, 'nestedEagerLoading'],
+        'Eloquent.getCollectionRelatedCount' => [Eloquent::class, 'getCollectionRelatedCount'],
+        'Laravel.validation' => [Laravel::class, 'validation'],
+        'Write.insertRowsVersusBulk' => [Write::class, 'insertRowsVersusBulk'],
+        'Write.upsert' => [Write::class, 'upsert'],
+        'Write.updateRowsVersusMass' => [Write::class, 'updateRowsVersusMass'],
+        'Write.transactionAroundLoop' => [Write::class, 'transactionAroundLoop'],
+        'Cache.remember' => [Cache::class, 'remember'],
         'Php.nativeSum' => [Php::class, 'nativeSum'],
         'Php.inArrayVersusIsset' => [Php::class, 'inArrayVersusIsset'],
         'Sample.calculatePi' => [Sample::class, 'calculatePi'],

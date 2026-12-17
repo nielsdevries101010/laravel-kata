@@ -1061,6 +1061,126 @@
                 "100": 34,
                 "1000": 334
             }
+        },
+        "Eloquent.withCount": {
+            "n": [
+                1,
+                10,
+                100,
+                1000
+            ],
+            "expected": {
+                "1": 10,
+                "10": 100,
+                "100": 1000,
+                "1000": 10000
+            }
+        },
+        "Eloquent.nestedEagerLoading": {
+            "n": [
+                1,
+                10,
+                100
+            ],
+            "expected": {
+                "1": 1,
+                "10": 30,
+                "100": 325
+            }
+        },
+        "Eloquent.getCollectionRelatedCount": {
+            "n": [
+                1,
+                10,
+                100,
+                1000
+            ],
+            "expected": {
+                "1": 10,
+                "10": 10,
+                "100": 10,
+                "1000": 10
+            }
+        },
+        "Laravel.validation": {
+            "n": [
+                1,
+                10,
+                100,
+                1000
+            ],
+            "expected": {
+                "1": 0,
+                "10": 6,
+                "100": 62,
+                "1000": 618
+            }
+        },
+        "Write.insertRowsVersusBulk": {
+            "n": [
+                1,
+                10,
+                100
+            ],
+            "bench_n": 10,
+            "expected": {
+                "1": "65f1205819065e8f51b305f8507c6078",
+                "10": "03da4e179fd3562b0a087316bb75c007",
+                "100": "96a746f59719860c23e29b89cfcf9b12"
+            }
+        },
+        "Write.upsert": {
+            "n": [
+                1,
+                10,
+                100
+            ],
+            "bench_n": 10,
+            "expected": {
+                "1": "35daaec48b7e29ecc39502e5cda36aee",
+                "10": "d5dba5e83251852d6ddf47d91a254281",
+                "100": "0a30bfc7d7849d7a6b77d08f7a96eaea"
+            }
+        },
+        "Write.updateRowsVersusMass": {
+            "n": [
+                1,
+                10,
+                100
+            ],
+            "bench_n": 10,
+            "expected": {
+                "1": "6b2ded51d81a4403d8a4bd25fa1e57ee",
+                "10": "b918fb4e3f20990e186411c8148dc1c0",
+                "100": "1a76b95143ef9650081d5f83406435e4"
+            }
+        },
+        "Write.transactionAroundLoop": {
+            "n": [
+                1,
+                10,
+                100
+            ],
+            "bench_n": 10,
+            "expected": {
+                "1": "748fe40db31187dac40fc7987dede79a",
+                "10": "96b6bc3c05bd14fc29387b6e7c57d8a2",
+                "100": "1aa408b6737deb2599f5b60f3fbb77b3"
+            }
+        },
+        "Cache.remember": {
+            "n": [
+                1,
+                10,
+                100,
+                1000
+            ],
+            "expected": {
+                "1": 1,
+                "10": 30,
+                "100": 325,
+                "1000": 3250
+            }
         }
     },
     "rules": "Decimals are strings with exactly six decimals (round half away from zero). Whole numbers are JSON integers. Strings are returned as they are. bench_n is the n used by bench/run.sh (default 100). bench_vus runs that many back-to-back clients instead of a fixed arrival rate."
