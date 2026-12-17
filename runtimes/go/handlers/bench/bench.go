@@ -13,6 +13,7 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"errors"
+	"iter"
 	"math"
 	"net/http"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
@@ -43,7 +45,13 @@ var workloads = map[string]map[string]workload{
 	"Eloquent.getCollectionCount":    {"a": getCollectionCountA, "b": getCollectionCountB},
 	"Eloquent.getCollectionUnique":   {"a": getCollectionUniqueA, "b": getCollectionUniqueB},
 	"Eloquent.getMaxVersusOrder":     {"a": getMaxVersusOrderA, "b": getMaxVersusOrderB},
+	"Eloquent.selectColumns":         {"a": selectColumnsA, "b": selectColumnsB},
+	"Eloquent.chunkVersusChunkById":  {"a": chunkVersusChunkByIDA, "b": chunkVersusChunkByIDB},
+	"Eloquent.findVersusFindMany":    {"a": findVersusFindManyA, "b": findVersusFindManyB},
+	"Eloquent.groupByVersusLoop":     {"a": groupByVersusLoopA, "b": groupByVersusLoopB},
+	"Eloquent.modelsVersusToBase":    {"a": modelsVersusToBaseA, "b": modelsVersusToBaseB},
 	"Php.nativeSum":                  {"a": nativeSumA, "b": nativeSumB},
+	"Php.inArrayVersusIsset":         {"a": inArrayVersusIssetA, "b": inArrayVersusIssetB},
 	"Sample.calculatePi":             {"a": calculatePiA, "b": calculatePiB},
 	"Sample.memoryAllocation":        {"a": memoryAllocationA, "b": memoryAllocationB},
 	"Concurrent.sequentialVsProcess": {"a": sequentialVsProcessA, "b": sequentialVsProcessB},
@@ -276,6 +284,190 @@ func getMaxVersusOrderB(r *web.Request, n int) (any, error) {
 	return six(rates(n).Max[numeric.Decimal](r, "rate"))
 }
 
+// selectColumns sums the author ids of the first n*10 blogs. Variant a hydrates
+// whole models, description included.
+func selectColumnsA(r *web.Request, n int) (any, error) {
+	blogs, err := model.Query[models.Blog]().Where("id", "<=", n*10).Get(r)
+
+	var total int64
+	for _, blog := range blogs {
+		total += blog.UserID
+	}
+
+	return total, err
+}
+
+type blogAuthor struct {
+	ID     int64
+	UserID int64
+}
+
+// Variant b reads the two columns it uses. Model queries always select every
+// column, so this is a db.Table query scanned into a struct of its own.
+func selectColumnsB(r *web.Request, n int) (any, error) {
+	blogs, err := db.Table("blogs").Select("id", "user_id").Where("id", "<=", n*10).Get[blogAuthor](r)
+
+	var total int64
+	for _, blog := range blogs {
+		total += blog.UserID
+	}
+
+	return total, err
+}
+
+// chunkVersusChunkById walks the first n*10 blogs in pages of 100 and sums
+// their ids. Variant a pages with limit and offset.
+func chunkVersusChunkByIDA(r *web.Request, n int) (any, error) {
+	return sumBlogIDs(model.Query[models.Blog]().Where("id", "<=", n*10).OrderBy("id").Chunk(r, 100))
+}
+
+// Variant b starts each page after the last id of the one before.
+func chunkVersusChunkByIDB(r *web.Request, n int) (any, error) {
+	return sumBlogIDs(model.Query[models.Blog]().Where("id", "<=", n*10).ChunkByID(r, 100))
+}
+
+func sumBlogIDs(pages iter.Seq2[[]models.Blog, error]) (any, error) {
+	var total int64
+	for blogs, err := range pages {
+		if err != nil {
+			return nil, err
+		}
+		for _, blog := range blogs {
+			total += blog.ID
+		}
+	}
+
+	return total, nil
+}
+
+// spreadIDs is getSpreadIds: n distinct ids between 1 and 1000, out of order.
+func spreadIDs(n int) []int64 {
+	ids := make([]int64, n)
+	for i := range ids {
+		ids[i] = int64(i*37%1000 + 1)
+	}
+
+	return ids
+}
+
+// findVersusFindManyA looks each exchange rate up with its own query.
+func findVersusFindManyA(r *web.Request, n int) (any, error) {
+	var total int64
+	for _, id := range spreadIDs(n) {
+		rate, err := model.Find[models.ExchangeRate](r, id)
+		if err != nil {
+			return nil, err
+		}
+		total += rate.TargetCurrencyID
+	}
+
+	return total, nil
+}
+
+// findVersusFindManyB reads them all with one query.
+func findVersusFindManyB(r *web.Request, n int) (any, error) {
+	found, err := model.Query[models.ExchangeRate]().FindMany(r, spreadIDs(n))
+
+	var total int64
+	for _, rate := range found {
+		total += rate.TargetCurrencyID
+	}
+
+	return total, err
+}
+
+type rateSummary struct {
+	Code  string          `json:"code"`
+	Count int             `json:"count"`
+	Min   numeric.Decimal `json:"min"`
+	Max   numeric.Decimal `json:"max"`
+}
+
+// groupByVersusLoopA asks for the currencies, then for each currency's count,
+// lowest and highest rate with a query apiece.
+func groupByVersusLoopA(r *web.Request, n int) (any, error) {
+	codes, err := rates(n).Distinct().OrderBy("target_currency_code").Pluck[string](r, "target_currency_code")
+	if err != nil {
+		return nil, err
+	}
+
+	rows := make([]rateSummary, 0, len(codes))
+	for _, code := range codes {
+		perCode := rates(n).WhereEq("target_currency_code", code)
+
+		count, err := perCode.Count(r)
+		if err != nil {
+			return nil, err
+		}
+		lowest, err := perCode.Min[numeric.Decimal](r, "rate")
+		if err != nil {
+			return nil, err
+		}
+		highest, err := perCode.Max[numeric.Decimal](r, "rate")
+		if err != nil {
+			return nil, err
+		}
+
+		rows = append(rows, rateSummary{Code: code, Count: count, Min: lowest.Round(6), Max: highest.Round(6)})
+	}
+
+	return rows, nil
+}
+
+// groupByVersusLoopB is one grouped query.
+func groupByVersusLoopB(r *web.Request, n int) (any, error) {
+	rows, err := db.Table("exchange_rates").
+		Select("target_currency_code as code").
+		SelectRaw("count(*) as `count`").
+		SelectRaw("min(rate) as `min`").
+		SelectRaw("max(rate) as `max`").
+		Where("id", "<=", n).
+		GroupBy("target_currency_code").
+		OrderBy("target_currency_code").
+		Get[rateSummary](r)
+
+	for i := range rows {
+		rows[i].Min = rows[i].Min.Round(6)
+		rows[i].Max = rows[i].Max.Round(6)
+	}
+
+	return rows, err
+}
+
+type rateRow struct {
+	ID   int64           `json:"id"`
+	Code string          `json:"code"`
+	Date date.Date       `json:"date"`
+	Rate numeric.Decimal `json:"rate"`
+}
+
+// modelsVersusToBaseA hydrates models and picks four fields from each.
+func modelsVersusToBaseA(r *web.Request, n int) (any, error) {
+	found, err := rates(n).OrderBy("id").Get(r)
+
+	rows := make([]rateRow, len(found))
+	for i, rate := range found {
+		rows[i] = rateRow{ID: rate.ID, Code: rate.TargetCurrencyCode, Date: rate.Date, Rate: rate.Rate.Round(6)}
+	}
+
+	return rows, err
+}
+
+// modelsVersusToBaseB reads the four columns straight into the response rows.
+func modelsVersusToBaseB(r *web.Request, n int) (any, error) {
+	rows, err := db.Table("exchange_rates").
+		Select("id", "target_currency_code as code", "date", "rate").
+		Where("id", "<=", n).
+		OrderBy("id").
+		Get[rateRow](r)
+
+	for i := range rows {
+		rows[i].Rate = rows[i].Rate.Round(6)
+	}
+
+	return rows, err
+}
+
 // Php
 
 // nativeSumA materialises 0..limit, as range() does, then adds it up.
@@ -303,6 +495,47 @@ func nativeSumB(_ *web.Request, n int) (any, error) {
 	}
 
 	return total, nil
+}
+
+// codes is getCodes: sku-0, sku-{step}, sku-{2*step}, ...
+func codes(n, step int) []string {
+	list := make([]string, n)
+	for i := range list {
+		list[i] = "sku-" + strconv.Itoa(i*step)
+	}
+
+	return list
+}
+
+// inArrayVersusIssetA scans the allowed list for every code.
+func inArrayVersusIssetA(_ *web.Request, n int) (any, error) {
+	allowed := codes(n, 3)
+
+	count := 0
+	for _, code := range codes(n, 2) {
+		if slices.Contains(allowed, code) {
+			count++
+		}
+	}
+
+	return count, nil
+}
+
+// inArrayVersusIssetB looks each code up in a set.
+func inArrayVersusIssetB(_ *web.Request, n int) (any, error) {
+	allowed := make(map[string]struct{}, n)
+	for _, code := range codes(n, 3) {
+		allowed[code] = struct{}{}
+	}
+
+	count := 0
+	for _, code := range codes(n, 2) {
+		if _, ok := allowed[code]; ok {
+			count++
+		}
+	}
+
+	return count, nil
 }
 
 // Sample

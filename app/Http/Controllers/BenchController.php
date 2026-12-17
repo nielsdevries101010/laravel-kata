@@ -9,6 +9,7 @@ use App\Challenges\A\Php;
 use App\Challenges\A\Sample;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use ReflectionClass;
 
 /**
@@ -28,7 +29,13 @@ class BenchController extends Controller
         'Eloquent.getCollectionCount' => [Eloquent::class, 'getCollectionCount'],
         'Eloquent.getCollectionUnique' => [Eloquent::class, 'getCollectionUnique'],
         'Eloquent.getMaxVersusOrder' => [Eloquent::class, 'getMaxVersusOrder'],
+        'Eloquent.selectColumns' => [Eloquent::class, 'selectColumns'],
+        'Eloquent.chunkVersusChunkById' => [Eloquent::class, 'chunkVersusChunkById'],
+        'Eloquent.findVersusFindMany' => [Eloquent::class, 'findVersusFindMany'],
+        'Eloquent.groupByVersusLoop' => [Eloquent::class, 'groupByVersusLoop'],
+        'Eloquent.modelsVersusToBase' => [Eloquent::class, 'modelsVersusToBase'],
         'Php.nativeSum' => [Php::class, 'nativeSum'],
+        'Php.inArrayVersusIsset' => [Php::class, 'inArrayVersusIsset'],
         'Sample.calculatePi' => [Sample::class, 'calculatePi'],
         'Sample.memoryAllocation' => [Sample::class, 'memoryAllocation'],
         'Concurrent.sequentialVsProcess' => [Concurrent::class, 'sequentialVsProcess'],
@@ -40,6 +47,12 @@ class BenchController extends Controller
         'Eloquent.getCollectionAverage',
         'Eloquent.getMaxVersusOrder',
         'Sample.calculatePi',
+    ];
+
+    /** Workloads whose result is a list of rows => the keys of each row that are decimals */
+    private const ROW_DECIMALS = [
+        'Eloquent.groupByVersusLoop' => ['min', 'max'],
+        'Eloquent.modelsVersusToBase' => ['rate'],
     ];
 
     public function __invoke(Request $request, string $workload, string $variant): JsonResponse
@@ -72,6 +85,10 @@ class BenchController extends Controller
                 ->sortBy('code')
                 ->values()
                 ->all(),
+            array_key_exists($workload, self::ROW_DECIMALS) => array_map(
+                fn (array $row) => [...$row, ...array_map($decimal, Arr::only($row, self::ROW_DECIMALS[$workload]))],
+                $output
+            ),
             in_array($workload, self::DECIMALS, true) => $decimal($output),
             is_string($output) => $output,
             default => (int) $output,

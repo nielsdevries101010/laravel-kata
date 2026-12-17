@@ -15,4 +15,18 @@ class Php extends APhp
     {
         return array_sum(range(0, $this->getRangeLimit($iteration)));
     }
+
+    public function inArrayVersusIsset(int $iteration): int
+    {
+        $allowed = array_flip($this->getCodes($iteration, 3));
+
+        $count = 0;
+        foreach ($this->getCodes($iteration, 2) as $code) {
+            if (isset($allowed[$code])) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
 }

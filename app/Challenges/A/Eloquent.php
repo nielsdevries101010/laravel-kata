@@ -3,8 +3,10 @@
 namespace App\Challenges\A;
 
 use App\KataChallenge;
+use App\Models\Blog;
 use App\Models\ExchangeRate;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 
 class Eloquent extends KataChallenge
 {
@@ -66,5 +68,94 @@ class Eloquent extends KataChallenge
         }
 
         return $value;
+    }
+
+    /**
+     * A list that needs two columns of every row. The output is their checksum
+     */
+    public function selectColumns(int $iteration): int
+    {
+        return Blog::where('id', '<=', $iteration * 10)
+            ->get()
+            ->sum('user_id');
+    }
+
+    /**
+     * Walk a table in pages of 100: limit and offset
+     */
+    public function chunkVersusChunkById(int $iteration): int
+    {
+        $total = 0;
+
+        Blog::where('id', '<=', $iteration * 10)
+            ->orderBy('id')
+            ->chunk(100, function (Collection $blogs) use (&$total) {
+                $total += $blogs->sum('id');
+            });
+
+        return $total;
+    }
+
+    /**
+     * Look up records by primary key: one query each
+     */
+    public function findVersusFindMany(int $iteration): int
+    {
+        $total = 0;
+        foreach ($this->getSpreadIds($iteration) as $id) {
+            $total += ExchangeRate::find($id)->target_currency_id;
+        }
+
+        return $total;
+    }
+
+    /**
+     * Count, lowest and highest rate per currency: one query per figure per currency
+     */
+    public function groupByVersusLoop(int $iteration): array
+    {
+        $codes = ExchangeRate::where('id', '<=', $iteration)
+            ->distinct()
+            ->orderBy('target_currency_code')
+            ->pluck('target_currency_code');
+
+        $rows = [];
+        foreach ($codes as $code) {
+            $rates = ExchangeRate::where('id', '<=', $iteration)->where('target_currency_code', $code);
+
+            $rows[] = [
+                'code' => $code,
+                'count' => $rates->count(),
+                'min' => (float) $rates->min('rate'),
+                'max' => (float) $rates->max('rate'),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * A read-only list for an API: hydrate models, then pick the fields
+     */
+    public function modelsVersusToBase(int $iteration): array
+    {
+        return ExchangeRate::where('id', '<=', $iteration)
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ExchangeRate $rate) => [
+                'id' => $rate->id,
+                'code' => $rate->target_currency_code,
+                'date' => $rate->date->format('Y-m-d'),
+                'rate' => $rate->rate,
+            ])
+            ->all();
+    }
+
+    /**
+     * Distinct ids between 1 and 1000, in no particular order
+     */
+    protected function getSpreadIds(int $iteration): array
+    {
+        return array_map(fn (int $i) => ($i * 37) % 1000 + 1, range(0, min($iteration, 1000) - 1));
     }
 }

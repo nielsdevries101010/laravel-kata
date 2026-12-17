@@ -5,14 +5,17 @@
 use std::collections::HashSet;
 use std::hint::black_box;
 
+use laravel::db::col;
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
+use laravel::stream::TryStreamExt;
+use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use laravel::{db, task};
 use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{ExchangeRate, User};
+use crate::models::{Blog, ExchangeRate, User};
 
 // An unknown workload or variant fails to parse, which the framework answers with a 404.
 #[derive(Deserialize)]
@@ -33,8 +36,20 @@ pub enum Workload {
     CollectionUnique,
     #[serde(rename = "Eloquent.getMaxVersusOrder")]
     MaxVersusOrder,
+    #[serde(rename = "Eloquent.selectColumns")]
+    SelectColumns,
+    #[serde(rename = "Eloquent.chunkVersusChunkById")]
+    ChunkVersusChunkById,
+    #[serde(rename = "Eloquent.findVersusFindMany")]
+    FindVersusFindMany,
+    #[serde(rename = "Eloquent.groupByVersusLoop")]
+    GroupByVersusLoop,
+    #[serde(rename = "Eloquent.modelsVersusToBase")]
+    ModelsVersusToBase,
     #[serde(rename = "Php.nativeSum")]
     NativeSum,
+    #[serde(rename = "Php.inArrayVersusIsset")]
+    InArrayVersusIsset,
     #[serde(rename = "Sample.calculatePi")]
     CalculatePi,
     #[serde(rename = "Sample.memoryAllocation")]
@@ -65,11 +80,29 @@ pub struct Rate {
     rate: Decimal,
 }
 
+#[derive(db::FromRow, Serialize)]
+pub struct RateSummary {
+    code: String,
+    count: i64,
+    min: Decimal,
+    max: Decimal,
+}
+
+#[derive(db::FromRow, Serialize)]
+pub struct RateRow {
+    id: u64,
+    code: String,
+    date: Date,
+    rate: Decimal,
+}
+
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Output {
     Ping(&'static str),
     Rates(Vec<Rate>),
+    Summaries(Vec<RateSummary>),
+    Rows(Vec<RateRow>),
     Total(u64),
     Decimal(Decimal),
     Text(String),
@@ -104,7 +137,19 @@ pub async fn show(
         (Workload::CollectionUnique, Variant::B) => Output::Text(unique_in_sql(n).await?),
         (Workload::MaxVersusOrder, Variant::A) => six(max_by_order(n).await?),
         (Workload::MaxVersusOrder, Variant::B) => six(max_in_sql(n).await?),
+        (Workload::SelectColumns, Variant::A) => Output::Total(authors_from_models(n).await?),
+        (Workload::SelectColumns, Variant::B) => Output::Total(authors_from_two_columns(n).await?),
+        (Workload::ChunkVersusChunkById, Variant::A) => Output::Total(walk_by_offset(n).await?),
+        (Workload::ChunkVersusChunkById, Variant::B) => Output::Total(walk_by_id(n).await?),
+        (Workload::FindVersusFindMany, Variant::A) => Output::Total(find_one_by_one(n).await?),
+        (Workload::FindVersusFindMany, Variant::B) => Output::Total(find_many(n).await?),
+        (Workload::GroupByVersusLoop, Variant::A) => Output::Summaries(summaries_by_loop(n).await?),
+        (Workload::GroupByVersusLoop, Variant::B) => Output::Summaries(summaries_by_group(n).await?),
+        (Workload::ModelsVersusToBase, Variant::A) => Output::Rows(rows_from_models(n).await?),
+        (Workload::ModelsVersusToBase, Variant::B) => Output::Rows(rows_from_table(n).await?),
         (Workload::NativeSum, Variant::A) => Output::Total(sum_with_loop(n)),
+        (Workload::InArrayVersusIsset, Variant::A) => Output::Total(count_with_scan(n)),
+        (Workload::InArrayVersusIsset, Variant::B) => Output::Total(count_with_set(n)),
         (Workload::NativeSum, Variant::B) => Output::Total(sum_with_iterator(n)),
         (Workload::CalculatePi, Variant::A) => six(from_float(leibniz_pi())),
         (Workload::CalculatePi, Variant::B) => six(from_float(round2(std::f64::consts::PI))),
@@ -291,6 +336,148 @@ async fn max_in_sql(n: u32) -> laravel::Result<Decimal> {
     Ok(rates(n).max::<Decimal>(ExchangeRate::rate).await?.unwrap_or_default())
 }
 
+// App\Challenges\A\Eloquent::selectColumns: hydrate whole models, description included, to sum one column.
+async fn authors_from_models(n: u32) -> laravel::Result<u64> {
+    let blogs = Blog::query().filter(Blog::id.le(u64::from(n) * 10)).get().await?;
+
+    Ok(blogs.iter().map(|blog| blog.user_id).sum())
+}
+
+// App\Challenges\B\Eloquent::selectColumns. Model queries always select every column, so the
+// two columns are read with `db::table` into a tuple.
+async fn authors_from_two_columns(n: u32) -> laravel::Result<u64> {
+    let blogs = db::table("blogs")
+        .select(["id", "user_id"])
+        .filter(col("id").le(u64::from(n) * 10))
+        .get::<(u64, u64)>()
+        .await?;
+
+    Ok(blogs.iter().map(|(_, user_id)| user_id).sum())
+}
+
+// App\Challenges\A\Eloquent::chunkVersusChunkById: pages of 100 by limit and offset.
+async fn walk_by_offset(n: u32) -> laravel::Result<u64> {
+    let mut pages = Blog::query().filter(Blog::id.le(u64::from(n) * 10)).order_by(Blog::id).chunk(100);
+
+    let mut total = 0;
+    while let Some(blogs) = pages.try_next().await? {
+        total += blogs.iter().map(|blog| blog.id).sum::<u64>();
+    }
+
+    Ok(total)
+}
+
+// App\Challenges\B\Eloquent::chunkVersusChunkById: each page starts after the last id of the one before.
+async fn walk_by_id(n: u32) -> laravel::Result<u64> {
+    let mut pages = Blog::query().filter(Blog::id.le(u64::from(n) * 10)).chunk_by_id(100);
+
+    let mut total = 0;
+    while let Some(blogs) = pages.try_next().await? {
+        total += blogs.iter().map(|blog| blog.id).sum::<u64>();
+    }
+
+    Ok(total)
+}
+
+/// `getSpreadIds`: n distinct ids between 1 and 1000, out of order.
+fn spread_ids(n: u32) -> Vec<u64> {
+    (0..u64::from(n)).map(|i| i * 37 % 1000 + 1).collect()
+}
+
+// App\Challenges\A\Eloquent::findVersusFindMany: one query per id.
+async fn find_one_by_one(n: u32) -> laravel::Result<u64> {
+    let mut total = 0;
+    for id in spread_ids(n) {
+        total += ExchangeRate::find_or_fail(id).await?.target_currency_id;
+    }
+
+    Ok(total)
+}
+
+// App\Challenges\B\Eloquent::findVersusFindMany: one query for all of them.
+async fn find_many(n: u32) -> laravel::Result<u64> {
+    let found = ExchangeRate::find_many(spread_ids(n)).await?;
+
+    Ok(found.iter().map(|rate| rate.target_currency_id).sum())
+}
+
+// App\Challenges\A\Eloquent::groupByVersusLoop: the currencies, then a query per figure per currency.
+async fn summaries_by_loop(n: u32) -> laravel::Result<Vec<RateSummary>> {
+    let codes = rates(n)
+        .distinct()
+        .order_by(ExchangeRate::target_currency_code)
+        .pluck(ExchangeRate::target_currency_code)
+        .await?;
+
+    let mut summaries = Vec::with_capacity(codes.len());
+    for code in codes {
+        let per_code = rates(n).filter(ExchangeRate::target_currency_code.eq(code.as_str()));
+
+        summaries.push(RateSummary {
+            count: per_code.count().await? as i64,
+            min: round_half_up(&per_code.min::<Decimal>(ExchangeRate::rate).await?.unwrap_or_default(), 6),
+            max: round_half_up(&per_code.max::<Decimal>(ExchangeRate::rate).await?.unwrap_or_default(), 6),
+            code,
+        });
+    }
+
+    Ok(summaries)
+}
+
+// App\Challenges\B\Eloquent::groupByVersusLoop: one grouped query.
+async fn summaries_by_group(n: u32) -> laravel::Result<Vec<RateSummary>> {
+    let mut summaries = db::table("exchange_rates")
+        .select((
+            "target_currency_code as code",
+            col("*").count().alias("count"),
+            col("rate").min().alias("min"),
+            col("rate").max().alias("max"),
+        ))
+        .filter(col("id").le(n))
+        .group_by(["target_currency_code"])
+        .order_by("target_currency_code")
+        .get::<RateSummary>()
+        .await?;
+
+    for summary in &mut summaries {
+        summary.min = round_half_up(&summary.min, 6);
+        summary.max = round_half_up(&summary.max, 6);
+    }
+
+    Ok(summaries)
+}
+
+// App\Challenges\A\Eloquent::modelsVersusToBase: hydrate models, then pick four fields from each.
+async fn rows_from_models(n: u32) -> laravel::Result<Vec<RateRow>> {
+    let found = rates(n).order_by(ExchangeRate::id).get().await?;
+
+    Ok(found
+        .into_iter()
+        .map(|rate| RateRow {
+            id: rate.id,
+            code: rate.target_currency_code,
+            date: rate.date,
+            rate: round_half_up(&rate.rate, 6),
+        })
+        .collect())
+}
+
+// App\Challenges\B\Eloquent::modelsVersusToBase: the four columns, read straight into the response rows.
+async fn rows_from_table(n: u32) -> laravel::Result<Vec<RateRow>> {
+    let mut rows = db::table("exchange_rates")
+        .select(["id", "target_currency_code as code", "date", "rate"])
+        .filter(col("id").le(n))
+        .order_by("id")
+        .get::<RateRow>()
+        .await?;
+
+    for row in &mut rows {
+        row.rate = round_half_up(&row.rate, 6);
+    }
+
+    Ok(rows)
+}
+
 /// `range(0, min($iteration, 1000))`. `black_box` keeps the list a real allocation: without it
 /// the optimiser is free to fold the range and the sum into a constant-time formula.
 fn numbers(n: u32) -> Vec<u64> {
@@ -309,6 +496,25 @@ fn sum_with_loop(n: u32) -> u64 {
 // App\Challenges\B\Php::nativeSum
 fn sum_with_iterator(n: u32) -> u64 {
     numbers(n).iter().sum()
+}
+
+/// `getCodes`: sku-0, sku-{step}, sku-{2 * step}, ...
+fn codes(n: u32, step: u32) -> Vec<String> {
+    (0..n).map(|i| format!("sku-{}", i * step)).collect()
+}
+
+// App\Challenges\A\Php::inArrayVersusIsset: scan the allowed list for every code.
+fn count_with_scan(n: u32) -> u64 {
+    let allowed = codes(n, 3);
+
+    codes(n, 2).iter().filter(|code| allowed.contains(code)).count() as u64
+}
+
+// App\Challenges\B\Php::inArrayVersusIsset: look each code up in a set.
+fn count_with_set(n: u32) -> u64 {
+    let allowed: HashSet<String> = codes(n, 3).into_iter().collect();
+
+    codes(n, 2).iter().filter(|code| allowed.contains(*code)).count() as u64
 }
 
 // App\Challenges\A\Sample::calculatePi
@@ -409,6 +615,10 @@ mod tests {
     fn pure_workloads_match_the_php_reference() {
         assert_eq!(sum_with_loop(100), 5050);
         assert_eq!(sum_with_iterator(1000), 500_500);
+        for count in [count_with_scan, count_with_set] {
+            assert_eq!(count(1), 1);
+            assert_eq!(count(10), 4);
+        }
         for pi in [leibniz_pi(), round2(std::f64::consts::PI)] {
             assert_eq!(round_half_up(&from_float(pi), 6).to_string(), "3.140000");
         }

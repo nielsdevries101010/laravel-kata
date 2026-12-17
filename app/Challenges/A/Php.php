@@ -42,6 +42,31 @@ class Php extends KataChallenge
         return $total;
     }
 
+    /**
+     * Membership test in a loop: in_array scans the list every time
+     */
+    public function inArrayVersusIsset(int $iteration): int
+    {
+        $allowed = $this->getCodes($iteration, 3);
+
+        $count = 0;
+        foreach ($this->getCodes($iteration, 2) as $code) {
+            if (in_array($code, $allowed, true)) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Codes sku-0, sku-{step}, sku-{2 * step}, ...
+     */
+    protected function getCodes(int $iteration, int $step): array
+    {
+        return array_map(fn (int $i) => 'sku-'.($i * $step), range(0, $this->getRangeLimit($iteration) - 1));
+    }
+
     protected function getRangeLimit(int $iteration): int
     {
         return $iteration <= self::MAX_RANGE ? $iteration : self::MAX_RANGE;
