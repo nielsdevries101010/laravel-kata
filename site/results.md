@@ -6,14 +6,41 @@ description: Published benchmark runs for Laravel PHP, Laravel Rust and Laravel 
 # Results
 
 ::: warning No results yet, only smoke runs
-A smoke run shows the harness works across every workload and target. It comes from a laptop, so it is not fit to quote. The first publishable result needs a quiet host and a throughput ramp. See the [roadmap](/roadmap).
+A smoke run shows the harness works across every workload and target. It comes from a laptop, so it is not fit to quote. The first publishable result needs a quiet host. See the [roadmap](/roadmap).
 :::
 
-## Latest run
+There are two kinds of run. A **latency** run offers every target the same light load and reports how long a request takes. A **throughput ramp** raises the load until the target stops keeping up and reports the highest rate it held.
+
+## Throughput ramp
+
+<RunResults mode="ramp" />
+
+### How to read the ramp
+
+- Each cell is the highest rate, in requests per second, that the target sustained. The highest value in a row is highlighted.
+- The rates come from a fixed ladder, listed under the table. A cell showing 800 held 800 and did not hold the next step, so its real ceiling lies somewhere between the two. Two cells one step apart may be close.
+- `†` means the target still had CPU to spare at the step where it stopped keeping up. Something else was the limit: the database, a connection pool or the load generator.
+- `≥` means the target held the top step, so its ceiling is above what the ramp offered.
+- The cell is the median of the passes, and the `±` figure is half the gap between the lowest and highest pass. Most cells landed on the same step in all three.
+- The ramp covers four of the twelve workloads so far.
+
+### What the ramp suggests
+
+These are leads to test, not conclusions.
+
+- **A naive N+1 has the same ceiling in every runtime.** All four targets held 50 requests per second and none held 100. Each stopped at 50 to 60 with CPU to spare, while MySQL was using six to seven of the machine's eight cores. Rewriting an N+1 in a faster language did not raise the ceiling, because the ceiling is the database's.
+- **Fixing the query is worth more than changing the runtime, and then the runtime shows.** With eager loading PHP held 100 requests per second, Go 800 and Rust 1,200.
+- **Latency at a light load understated the gaps.** The latency run puts eager loading at about 10 ms for PHP and 5.5 ms for Rust, a factor of two. The ramp puts their ceilings a factor of twelve apart. See [findings](/findings#latency-at-a-light-load-hides-how-much-work-a-request-is).
+- **Moving an average into SQL raised the ceiling four to twelve times.** It only halved the latency. Averaging 1,000 rows in memory against `AVG` in SQL: 100 against 400 on PHP-FPM, 100 against 1,200 on Octane, 1,600 against 9,600 in Rust and 800 against 6,400 in Go.
+- **Octane held about twice what PHP-FPM held** on a ping and on a single query, and three times on the SQL average.
+- **The ping ceiling for Rust and Go is not theirs.** Both passed 9,600 requests per second with CPU to spare, Rust at about a third of its CPU and Go at about two thirds. The load generator gave out first.
+- **PHP-FPM gets slower, not just full, when overloaded.** It held 100 requests per second on the in-memory average. Offered 200, it completed 47.
+
+## Latency at a fixed rate
 
 <RunResults />
 
-## How to read the table
+### How to read the latency table
 
 - Each workload has two rows: **a** is the naive solution and **b** is the optimised one.
 - The load used for each row is listed under the table.
@@ -22,7 +49,7 @@ A smoke run shows the harness works across every workload and target. It comes f
 - Every cell passed the equivalence gate first. The target returned exactly the expected output for that workload.
 - Most workloads run at a fixed arrival rate. `Concurrent.sequentialVsProcess` runs with one client sending requests back to back, because PHP cannot survive it at a fixed rate. [Findings](/findings#php-has-no-cheap-fan-out-inside-a-request) explains why.
 
-## What this run suggests
+### What the latency run suggests
 
 These are leads to test, not conclusions.
 

@@ -61,6 +61,8 @@ const load = computed(() => {
 const spread = (cell?: Cell) => {
     if (!cell || !cell.passes || cell.passes < 2 || !(value(cell) > 0)) return null
     const [low, high] = range(cell)
+    // Ramp figures are steps on a ladder: say nothing when every pass landed on the same step
+    if (ramp.value && low === high) return null
 
     return Math.round((((high ?? value(cell)) - (low ?? value(cell))) / 2 / value(cell)) * 100)
 }

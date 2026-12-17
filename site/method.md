@@ -52,6 +52,18 @@ One workload is the exception and uses a single client sending requests back to 
 
 Responses are requested uncompressed, because some servers compress by default.
 
+## Throughput ramp
+
+A fixed rate shows how long one request takes. The ramp shows how many requests per second a target can take.
+
+- Each cell is offered a ladder of rates, from 10 to 12,800 requests per second, for five seconds each.
+- A step is **sustained** when no request failed and at least 95% of the offered rate came back.
+- The ramp for a cell stops at the first step that is not sustained. The figure reported is the last step that was, so the real ceiling lies between that step and the next one.
+- The target's CPU is sampled during every step. If a target stops keeping up while it still has CPU to spare, something else gave out first: the database, a connection pool or the load generator. Those cells are marked `†`.
+- A cell marked `≥` held the top step, so its ceiling is above what the ramp offered.
+
+The one-client workload is left out, because a ramp is a fixed arrival rate.
+
 ## What gets recorded
 
 Each run stores, beside the timings:
@@ -76,5 +88,6 @@ npm run restart                                          # dev stack, migrated a
 docker compose -f bench/compose.php.yml up -d --build
 docker compose -f bench/compose.rust.yml up -d --build
 docker compose -f bench/compose.go.yml up -d --build
-./bench/run.sh 50 8s                                     # gate, then 50 req/s for 8 s per cell
+./bench/run.sh 50 8s 3                                   # gate, then 50 req/s for 8 s per cell, three passes
+./bench/run.sh ramp 5s 3                                 # throughput ramp, 5 s per step, three passes
 ```

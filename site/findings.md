@@ -47,6 +47,20 @@ Reading a relationship that was not loaded panics in Laravel Rust and returns no
 
 For workloads like this the gap between naive and optimised is a PHP result, not a universal one.
 
+## Latency at a light load hides how much work a request is
+
+At 50 requests per second, eager loading took PHP about 10 ms and Rust about 5.5 ms. That looks like a factor of two. On the throughput ramp PHP held 100 requests per second and Rust held 1,200.
+
+Both figures are right. Response time is waiting plus work. Waiting for the database costs the target nothing, so many requests can wait at once. Work needs the CPU, and each target has one. PHP's 10 ms was mostly its own work, which is why it filled its CPU at 100 requests per second. Most of Rust's 5.5 ms was waiting.
+
+A latency table cannot tell the two apart. That is why the site reports both kinds of run.
+
+## An N+1 has the database's ceiling, not the runtime's
+
+On the naive N+1, all four targets held 50 requests per second and stopped keeping up between 50 and 60. None of them was short of CPU: Rust was using about a seventh of its one core. MySQL, which has no limit in this setup, was using six to seven of the machine's eight cores.
+
+Each request sends 101 queries, so 55 requests per second is about 5,500 queries per second. The targets spend the request waiting for a database that is already full. A faster runtime waits just as long.
+
 ## What a fair PHP baseline needed
 
 Four things were quietly penalising PHP before they were fixed.

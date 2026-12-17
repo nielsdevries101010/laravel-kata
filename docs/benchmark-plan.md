@@ -409,10 +409,14 @@ Decisions taken are in section 10.
 - `run.sh` repeats passes and reports the median with the spread. Eight workloads now run at `n=1000`.
 - Each run records its own manifest, and `bench/publish.py` carries it to the site.
 - The current numbers are the run files in `site/data/runs/`, shown on the site's Results page. The table above is the first twelve-workload pass and is kept for the record.
+- Throughput ramp: `bench/run.sh ramp 5s 3` climbs a ladder of rates per cell and stops at the first one not sustained (no failures and at least 95% of the offered rate). Target CPU is sampled at every step. First run covers `Bench.ping`, `MySql.orVersusIn`, `Eloquent.eagerLoading` and `Eloquent.getCollectionAverage`.
+- Ramp findings: the naive N+1 has the same ceiling on all four targets (50 to 60 req/s) because MySQL is full, at six to seven of eight cores in a probe by hand. The load generator runs out near 10,000 to 12,000 req/s, before Rust and Go do on a ping. PHP-FPM's throughput drops below its ceiling when overloaded.
 
 ### Not done yet
 
-- Peak-throughput ramp.
+- The ramp for the other seven fixed-rate workloads.
+- MySQL's CPU recorded per ramp step. It was only probed by hand.
+- The database and load generator on a separate machine from the targets.
 - Reporting each workload net of the target's ping time.
 - A quiet host for publishable numbers.
 - Writes: `ExperimentA.inserts` and `ExperimentA.updates`.

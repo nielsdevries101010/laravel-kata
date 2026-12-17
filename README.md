@@ -44,7 +44,8 @@ The same challenges, ported to [Laravel Rust](https://laravel.com/rust) and [Lar
 docker compose -f bench/compose.php.yml up -d --build
 docker compose -f bench/compose.rust.yml up -d --build
 docker compose -f bench/compose.go.yml up -d --build
-./bench/run.sh 50 8s
+./bench/run.sh 50 8s      # latency at a fixed rate
+./bench/run.sh ramp 5s 3  # throughput ramp: the highest rate each target sustains
 ```
 
 - `bench/` holds the workload spec, the equivalence gate and the k6 harness.
