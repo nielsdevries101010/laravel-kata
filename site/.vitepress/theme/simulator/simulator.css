@@ -1,0 +1,1428 @@
+/* The simulator page. Everything is under .sim or .tk, and Simulator.vue inlines the file, so it travels with that
+   page's chunk and no other page loads it. Bars and dots are drawn with borders, as elsewhere on the site, so they survive forced-colors mode. */
+
+.sim {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+    font-size: 14px;
+    line-height: 22px;
+}
+
+.sim h1 {
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 40px;
+    letter-spacing: -0.02em;
+}
+
+.sim h2 {
+    margin-bottom: 4px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 28px;
+}
+
+.sim h3 {
+    margin-bottom: 4px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.sim a {
+    font-weight: 500;
+    color: var(--vp-c-brand-1);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.sim code {
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 0.92em;
+    background: var(--vp-c-default-soft);
+    overflow-wrap: anywhere;
+}
+
+.sim small {
+    font-size: 12px;
+    color: var(--vp-c-text-2);
+}
+
+/* The default theme takes the focus ring off inputs and selects */
+.sim :focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+}
+
+.sim-lede,
+.sim-sub {
+    color: var(--vp-c-text-2);
+}
+
+.sim-lede {
+    max-width: 96ch;
+    margin-bottom: 16px;
+}
+
+.sim-sub {
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.sim-section {
+    margin-top: 48px;
+}
+
+/* Stays in view while the page scrolls: no figure below is ever on screen without it */
+.sim-banner {
+    position: sticky;
+    /* Below the wide layout the default theme fixes a 48px "Return to top" bar here once the page has scrolled */
+    top: 48px;
+    z-index: 5;
+    margin: 0 -8px;
+    border: 1px solid var(--vp-c-warning-2);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 20px;
+    background: linear-gradient(var(--vp-c-warning-soft), var(--vp-c-warning-soft)), var(--vp-c-bg);
+}
+
+.sim-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--vp-c-text-2);
+}
+
+/* The four classes of figure differ in border as well as in word */
+.sim-tag {
+    display: inline-block;
+    border: 1px solid;
+    border-radius: 4px;
+    padding: 0 4px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 15px;
+    white-space: nowrap;
+    vertical-align: 1px;
+    color: var(--vp-c-text-2);
+}
+
+.sim-tag[data-p='measured'] {
+    color: var(--vp-c-text-1);
+    background: var(--vp-c-default-soft);
+}
+
+.sim-tag[data-p='derived'] {
+    border-style: double;
+    border-width: 3px;
+    line-height: 11px;
+}
+
+.sim-tag[data-p='assumed'] {
+    border-style: dashed;
+}
+
+.sim-tag[data-p='modelled'] {
+    border-style: dotted;
+}
+
+/* Controls: native ones, given back what the default theme's reset takes away */
+.sim select,
+.sim textarea,
+.sim input[type='number'] {
+    min-height: 32px;
+    border: 1px solid var(--vp-c-text-2);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font: inherit;
+    background: var(--vp-c-bg);
+}
+
+.sim select {
+    appearance: auto;
+    -webkit-appearance: menulist;
+    max-width: 100%;
+}
+
+.sim input[type='number'] {
+    width: 104px;
+    font-variant-numeric: tabular-nums;
+}
+
+.sim input[type='range'] {
+    flex: 1;
+    min-width: 0;
+    min-height: 24px;
+    accent-color: var(--vp-c-brand-1);
+}
+
+.sim input[type='radio'],
+.sim input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--vp-c-brand-1);
+}
+
+.sim label:has(> input[type='radio']),
+.sim label:has(> input[type='checkbox']) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+}
+
+.sim fieldset {
+    border: 0;
+    min-width: 0;
+}
+
+.sim-action,
+.sim-quiet {
+    min-height: 32px;
+    border: 1px solid var(--vp-c-text-2);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 13px;
+    line-height: 20px;
+    background: var(--vp-c-bg);
+}
+
+.sim-action[aria-pressed='true'] {
+    font-weight: 600;
+    color: var(--vp-c-bg);
+    background: var(--vp-c-text-1);
+}
+
+.sim-action[aria-pressed='true']::before {
+    content: '✓ ';
+}
+
+.sim-quiet {
+    border-style: dashed;
+    color: var(--vp-c-text-1);
+}
+
+.sim-quiet:disabled {
+    border-color: var(--vp-c-divider);
+    color: var(--vp-c-text-2);
+}
+
+.sim-bar {
+    display: grid;
+    gap: 12px;
+    border-radius: 12px;
+    padding: 16px;
+    background: var(--vp-c-bg-soft);
+}
+
+.sim-bar > *,
+.sim-actions > div {
+    min-width: 0;
+}
+
+.sim-actions,
+.sim-actions > div,
+.sim-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.sim-actions {
+    gap: 12px 28px;
+}
+
+.sim-group-name {
+    margin-right: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--vp-c-text-2);
+}
+
+.sim-gap {
+    margin-left: 20px;
+}
+
+.sim-about {
+    display: grid;
+    gap: 6px;
+    max-width: 110ch;
+}
+
+.sim-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: 12px 24px;
+    align-items: start;
+    font-size: 13px;
+}
+
+.sim-fields > label,
+.sim-load,
+.sim-config > label {
+    display: grid;
+    gap: 4px;
+    justify-items: start;
+    min-width: 0;
+}
+
+.sim-fields select {
+    width: 100%;
+}
+
+.sim-load > span {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+}
+
+.sim-radios {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+}
+
+.sim-radios legend {
+    padding: 0;
+}
+
+.sim-fixed span {
+    display: block;
+}
+
+/* Panes: as many columns as fit, each wide enough for the app */
+.sim-panes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.sim-pane {
+    container-type: inline-size;
+    min-width: 0;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 12px;
+    padding: 14px;
+}
+
+.sim-pane-grid {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+}
+
+/* A pane wide enough puts the app beside its controls and figures, so that both are on screen at once */
+@container (min-width: 600px) {
+    .sim-pane-grid {
+        grid-template-areas: 'head head' 'app config' 'app caveat' 'app result';
+        grid-template-columns: 288px minmax(0, 1fr);
+        grid-template-rows: auto auto auto 1fr;
+        column-gap: 24px;
+    }
+
+    .sim-pane-head {
+        grid-area: head;
+    }
+
+    .sim-config {
+        grid-area: config;
+    }
+
+    .sim-caveat {
+        grid-area: caveat;
+    }
+
+    .sim-pane-grid > .tk {
+        grid-area: app;
+    }
+
+    .sim-result {
+        grid-area: result;
+    }
+}
+
+/* The pane the keyboard drives */
+.sim-pane.is-active {
+    border-color: var(--vp-c-text-2);
+}
+
+.sim-pane-head,
+.sim-time-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sim-pane-head h3 {
+    margin: 0;
+}
+
+.sim-pane-head .sim-quiet {
+    margin-left: auto;
+    min-height: 28px;
+    padding-block: 2px;
+}
+
+.sim-letter {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--vp-c-bg);
+    background: var(--vp-c-text-1);
+}
+
+/* PHP-FPM and Octane share a colour, so Octane's mark and bar are hollow */
+.sim-mark {
+    display: inline-block;
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 6px solid var(--lw-target, var(--vp-c-text-2));
+    border-radius: 50%;
+}
+
+.sim-mark[data-target='php-octane'] {
+    border-width: 3px;
+}
+
+.sim-table .sim-mark {
+    margin-right: 6px;
+    vertical-align: -1px;
+}
+
+.sim-config {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    font-size: 13px;
+}
+
+.sim-config select {
+    width: 100%;
+}
+
+.sim-caveat {
+    border-left: 3px solid var(--vp-c-warning-2);
+    padding-left: 10px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--vp-c-text-2);
+}
+
+.sim-result {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+}
+
+.sim-figure {
+    font-size: 26px;
+    line-height: 32px;
+}
+
+.sim-figure-about {
+    font-size: 14px;
+    color: var(--vp-c-text-2);
+}
+
+.sim-figure b {
+    font-weight: 600;
+}
+
+.sim-figure .is-none {
+    font-size: 18px;
+}
+
+/* The counter ticks in place: every digit as wide as the next */
+.sim-counter {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.sim-status {
+    display: flex;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.sim-status-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--vp-c-text-2);
+}
+
+.sim-status[data-tone='ok'] .sim-status-mark {
+    color: var(--vp-c-success-1);
+}
+
+.sim-status[data-tone='warn'] .sim-status-mark {
+    color: var(--vp-c-warning-1);
+}
+
+.sim-status[data-tone='bad'] .sim-status-mark {
+    color: var(--vp-c-danger-1);
+}
+
+/* 100 requests: a filled disc was answered, a hollow square failed, and the ringed one is the click */
+.sim-dot-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 10px);
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.sim-dot-grid i {
+    width: 10px;
+    height: 10px;
+    border: 5px solid var(--vp-c-success-1);
+    border-radius: 50%;
+}
+
+.sim-dot-grid .is-failed {
+    border: 2px solid var(--vp-c-danger-1);
+    border-radius: 1px;
+}
+
+.sim-dot-grid .is-click {
+    outline: 2px solid var(--vp-c-text-1);
+    outline-offset: 1px;
+}
+
+/* Offered load against capacity */
+.sim-cap-plot {
+    position: relative;
+    height: 26px;
+    border-bottom: 1px solid var(--vp-c-text-3);
+}
+
+.sim-cap-plot i,
+.sim-time-plot i {
+    position: absolute;
+}
+
+.sim-cap-unmeasured,
+.sim-key.is-unmeasured {
+    background: repeating-linear-gradient(135deg, transparent 0 4px, var(--vp-c-text-3) 4px 5px);
+}
+
+.sim-cap-unmeasured {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-left: 1px dashed var(--vp-c-text-2);
+}
+
+.sim-cap-band {
+    top: 0;
+    bottom: 0;
+    border-inline: 2px solid var(--vp-c-text-2);
+    background: color-mix(in srgb, var(--vp-c-text-2) 28%, transparent);
+}
+
+.sim-cap-load {
+    left: 0;
+    top: 7px;
+    min-width: 2px;
+    border-top: 12px solid var(--vp-c-text-1);
+    border-radius: 0 4px 4px 0;
+}
+
+.sim-cap-load.is-over {
+    border-top-color: var(--vp-c-danger-1);
+}
+
+.sim-cap-limit {
+    top: -3px;
+    bottom: -3px;
+    border-left: 3px solid var(--vp-c-brand-1);
+}
+
+.sim-cap-axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--vp-c-text-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.sim figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--vp-c-text-2);
+}
+
+.sim-key {
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    margin-right: 2px;
+    vertical-align: -1px;
+}
+
+.sim-key.is-load,
+.sim-key.is-bar {
+    height: 0;
+    border-top: 8px solid var(--vp-c-text-1);
+    vertical-align: 1px;
+}
+
+.sim-key.is-limit {
+    width: 0;
+    height: 14px;
+    border-left: 3px solid var(--vp-c-brand-1);
+    vertical-align: -3px;
+}
+
+.sim-key.is-band {
+    border-inline: 2px solid var(--vp-c-text-2);
+    background: color-mix(in srgb, var(--vp-c-text-2) 28%, transparent);
+}
+
+.sim-key.is-unmeasured {
+    border-left: 1px dashed var(--vp-c-text-2);
+}
+
+.sim-key.is-range {
+    height: 0;
+    border-top: 2px solid var(--vp-c-text-1);
+    vertical-align: 3px;
+}
+
+.sim-key.is-floor {
+    width: 0;
+    height: 12px;
+    border-left: 2px dotted var(--vp-c-text-2);
+    vertical-align: -2px;
+}
+
+.sim-why summary {
+    min-height: 24px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--vp-c-brand-1);
+    cursor: pointer;
+}
+
+.sim-why ul,
+.sim-bullets {
+    display: grid;
+    gap: 6px;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 20px;
+    list-style: disc;
+}
+
+.sim-why ul {
+    margin-top: 6px;
+    color: var(--vp-c-text-2);
+}
+
+/* The shared timeline */
+.sim-time {
+    display: grid;
+    gap: 4px;
+}
+
+.sim-time-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 230px) 1fr 96px;
+    gap: 12px;
+    align-items: center;
+    min-height: 32px;
+}
+
+.sim-time-name {
+    min-height: 28px;
+    font-size: 13px;
+    text-align: left;
+}
+
+.sim-time-phase::before {
+    content: '· ';
+}
+
+.sim-time-name[aria-pressed='true'] {
+    font-weight: 600;
+}
+
+.sim-time-plot {
+    position: relative;
+    height: 22px;
+}
+
+.sim-time-tick {
+    top: -4px;
+    bottom: -4px;
+    border-left: 1px solid var(--vp-c-divider);
+}
+
+.sim-time-bar {
+    left: 0;
+    top: 5px;
+    min-width: 2px;
+    border-top: 12px solid var(--lw-target, var(--vp-c-text-2));
+    border-radius: 0 4px 4px 0;
+}
+
+.sim-time-bar[data-target='php-octane'] {
+    height: 12px;
+    border: 3px solid var(--lw-target);
+    border-left: 0;
+}
+
+.sim-time-bar.is-failed {
+    border-top-style: dashed;
+    border-color: var(--vp-c-danger-1);
+}
+
+.sim-time-range {
+    top: 10px;
+    min-width: 2px;
+    border-top: 2px solid var(--vp-c-text-1);
+    box-shadow: 0 0 0 1px var(--vp-c-bg);
+}
+
+.sim-time-floor {
+    top: 0;
+    bottom: 0;
+    border-left: 2px dotted var(--vp-c-text-2);
+}
+
+.sim-time-row.is-axis {
+    min-height: 18px;
+}
+
+.sim-time-row.is-axis .sim-time-plot {
+    height: 16px;
+}
+
+.sim-time-label {
+    position: absolute;
+    top: 0;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--vp-c-text-2);
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.sim-time-label:first-child {
+    transform: none;
+}
+
+.sim-time-value {
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sim-callout {
+    max-width: 120ch;
+    margin-top: 12px;
+    border-left: 3px solid var(--vp-c-brand-1);
+    padding: 2px 12px;
+}
+
+/* Tables scroll inside their own region on a narrow screen, never the page */
+.sim-scroll {
+    margin-top: 20px;
+    overflow-x: auto;
+}
+
+.sim-table {
+    width: 100%;
+    min-width: 620px;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.sim-table caption {
+    padding-bottom: 8px;
+    text-align: left;
+    color: var(--vp-c-text-2);
+}
+
+.sim-table th,
+.sim-table td {
+    border-top: 1px solid var(--vp-c-divider);
+    padding: 6px 10px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.sim-table thead th {
+    font-weight: 600;
+    background: var(--vp-c-bg-soft);
+}
+
+.sim-table th[scope='row'] {
+    font-weight: 500;
+}
+
+.sim-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sim-table small {
+    display: block;
+}
+
+.sim-table td .sim-tag {
+    margin-left: 2px;
+}
+
+.sim-table.is-grid {
+    min-width: 0;
+}
+
+.sim-two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 24px 40px;
+    margin-top: 28px;
+}
+
+.sim-two > div {
+    min-width: 0;
+}
+
+.sim-assumptions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 16px 32px;
+}
+
+.sim-assumptions li {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+}
+
+.sim-assumptions label {
+    font-weight: 500;
+}
+
+.sim-assumption-input {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-height: 28px;
+}
+
+.sim-assumption-input output {
+    flex: none;
+    min-width: 76px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sim-ranking {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+.sim-ranking li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px auto;
+    gap: 10px;
+    align-items: center;
+}
+
+.sim-ranking-bar i {
+    display: block;
+    min-width: 2px;
+    border-top: 8px solid var(--vp-c-text-2);
+    border-radius: 0 4px 4px 0;
+}
+
+.sim-ranking .num {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+   Trunkated. Its own look: clay on warm greys. Contrast was computed for every pair used: text on either
+   surface is at least 5.3:1 in the light theme and 6.6:1 in the dark, and control edges at least 3.2:1.
+   --------------------------------------------------------------------------------------------------------- */
+.tk {
+    --tk-bg: #f4efe8;
+    --tk-card: #fffdf9;
+    --tk-text: #2a2521;
+    --tk-muted: #6a5f55;
+    --tk-line: #ddd3c6;
+    --tk-edge: #8f8274;
+    --tk-accent: #a3461c;
+    --tk-on-accent: #ffffff;
+    --tk-soft: #f1dfd2;
+    --tk-bad: #a3261f;
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    /* The same width in every pane, whatever the pane's own width, so the content wraps the same */
+    width: 288px;
+    height: 520px;
+    margin: 0 auto;
+    border: 1px solid var(--tk-edge);
+    border-radius: 18px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--tk-text);
+    background: var(--tk-bg);
+}
+
+.dark .tk {
+    --tk-bg: #211d1a;
+    --tk-card: #2b2622;
+    --tk-text: #efe8df;
+    --tk-muted: #b8ab9d;
+    --tk-line: #453d36;
+    --tk-edge: #8c7f72;
+    --tk-accent: #e8a071;
+    --tk-on-accent: #211d1a;
+    --tk-soft: #4a3023;
+    --tk-bad: #f2998f;
+}
+
+.tk :focus-visible {
+    outline-color: var(--tk-accent);
+}
+
+.tk-top {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 12px 6px;
+}
+
+.tk-mark rect {
+    fill: var(--tk-accent);
+}
+
+.tk-mark circle {
+    fill: var(--tk-on-accent);
+}
+
+.tk-mark path {
+    fill: none;
+    stroke: var(--tk-on-accent);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+}
+
+.tk-mark .tk-mark-eye {
+    fill: var(--tk-accent);
+}
+
+.tk-tagline {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--tk-muted);
+}
+
+.tk-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid var(--tk-line);
+}
+
+.tk-nav button {
+    min-height: 36px;
+    font-weight: 600;
+    color: var(--tk-muted);
+}
+
+.tk-nav [aria-current] {
+    color: var(--tk-text);
+    box-shadow: inset 0 -3px var(--tk-accent);
+}
+
+.tk-body {
+    display: grid;
+    flex: 1;
+    gap: 10px;
+    align-content: start;
+    padding: 10px 12px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.tk-tools,
+.tk-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.tk-icon {
+    display: inline-flex;
+}
+
+.tk-icon svg {
+    width: 15px;
+    height: 15px;
+}
+
+.tk-chip,
+.tk-forage {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    min-height: 28px;
+    border: 1px solid var(--tk-edge);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    background: var(--tk-card);
+}
+
+.tk-forage {
+    flex: 1 1 100%;
+}
+
+.tk-forage input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+}
+
+.tk-forage input::placeholder {
+    color: var(--tk-muted);
+}
+
+.tk-prompt {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+    border: 1px dashed var(--tk-edge);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: left;
+    color: var(--tk-muted);
+    background: var(--tk-card);
+}
+
+.tk-list {
+    display: grid;
+    gap: 8px;
+}
+
+/* A hundred bellows a pane: the browser lays out only the ones in view */
+.tk-list > .tk-bellow {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 110px;
+}
+
+.tk-list.is-stale {
+    opacity: 0.55;
+}
+
+.tk-bellow {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    border-radius: 12px;
+    padding: 10px;
+    background: var(--tk-card);
+}
+
+.tk-panel .tk-bellow {
+    padding: 4px 0;
+}
+
+.tk-who span,
+.tk-note {
+    font-size: 12px;
+    color: var(--tk-muted);
+}
+
+.tk-avatar {
+    flex: none;
+    border-radius: 50%;
+}
+
+.tk-avatar-bg {
+    fill: var(--tk-soft);
+}
+
+.tk-photo {
+    width: 100%;
+    margin-top: 6px;
+    border-radius: 10px;
+}
+
+.tk-bellow .tk-chip {
+    margin-top: 6px;
+}
+
+.tk-acts {
+    gap: 4px 14px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--tk-muted);
+}
+
+.tk-acts button,
+.tk-acts > span {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    min-width: 28px;
+    min-height: 28px;
+}
+
+.tk-acts [aria-pressed='true'] {
+    font-weight: 600;
+    color: var(--tk-accent);
+}
+
+.tk-panel {
+    display: grid;
+    gap: 8px;
+    border-radius: 12px;
+    padding: 10px;
+    background: var(--tk-card);
+}
+
+.tk-skeleton > div {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.tk-skeleton i {
+    display: block;
+    border-radius: 6px;
+    background: var(--tk-line);
+}
+
+.tk-skeleton div > i {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+}
+
+.tk-skeleton span {
+    display: grid;
+    flex: 1;
+    gap: 6px;
+    align-content: center;
+}
+
+.tk-skeleton span i {
+    height: 9px;
+}
+
+.tk-skeleton span i:last-child {
+    width: 60%;
+}
+
+/* A slow pulse, and none at all for a visitor who asked for less motion */
+@media (prefers-reduced-motion: no-preference) {
+    .tk-skeleton i {
+        animation: tk-pulse 1.4s ease-in-out infinite;
+    }
+}
+
+@keyframes tk-pulse {
+    50% {
+        opacity: 0.45;
+    }
+}
+
+.tk-error {
+    border-left: 3px solid var(--tk-bad);
+    padding-left: 8px;
+}
+
+.tk-error b {
+    display: block;
+    color: var(--tk-bad);
+}
+
+.tk-toast {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    border-radius: 8px;
+    padding: 6px 8px;
+    background: var(--tk-soft);
+}
+
+.tk-table {
+    width: 100%;
+    font-size: 12px;
+}
+
+.tk-table caption {
+    font-weight: 600;
+    text-align: left;
+}
+
+.tk-table th,
+.tk-table td {
+    border-top: 1px solid var(--tk-line);
+    padding: 3px 2px;
+    font-weight: 400;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.tk-table th:first-child {
+    text-align: left;
+}
+
+.tk-table thead th {
+    font-size: 11px;
+    color: var(--tk-muted);
+}
+
+.tk-counts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    text-align: center;
+}
+
+.tk-counts div {
+    display: flex;
+    flex-direction: column-reverse;
+}
+
+.tk-counts dt {
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--tk-muted);
+}
+
+.tk-counts dd {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.tk-links li {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    border-top: 1px solid var(--tk-line);
+    padding: 5px 0;
+    overflow-wrap: anywhere;
+}
+
+.tk-banner {
+    width: 100%;
+    height: 76px;
+    border-radius: 12px;
+    object-fit: cover;
+}
+
+.tk-profile {
+    display: grid;
+    gap: 2px;
+    margin-top: -36px;
+    padding-left: 8px;
+}
+
+.tk-profile .tk-avatar {
+    border: 3px solid var(--tk-bg);
+}
+
+.tk-field,
+.tk-drawer label {
+    display: grid;
+    gap: 4px;
+    font-weight: 600;
+}
+
+.tk textarea {
+    width: 100%;
+    border-color: var(--tk-edge);
+    font-weight: 400;
+    color: var(--tk-text);
+    background: var(--tk-card);
+}
+
+.tk-drawer {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    gap: 8px;
+    border-top: 1px solid var(--tk-edge);
+    border-radius: 16px 16px 0 0;
+    padding: 12px;
+    background: var(--tk-card);
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
+}
+
+.tk-drawer .tk-acts {
+    justify-content: space-between;
+}
+
+.tk-acts .tk-send {
+    border-radius: 999px;
+    padding: 4px 14px;
+    font-weight: 600;
+    color: var(--tk-on-accent);
+    background: var(--tk-accent);
+}
+
+/* An ordinary error page, as a proxy would send it */
+.tk-502 {
+    justify-items: center;
+    padding-top: 48px;
+    text-align: center;
+}
+
+.tk-502 h4 {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.tk-502 p:last-child {
+    border-top: 1px solid var(--tk-line);
+    padding-top: 10px;
+    font-size: 12px;
+    color: var(--tk-muted);
+}
+
+/* From here up the site's own navigation bar is fixed, and the banner sits under it */
+@media (min-width: 960px) {
+    .sim-banner {
+        top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px));
+    }
+}
+
+.sim-narrow {
+    display: none;
+}
+
+/* Narrow screens: one pane at a time. The timeline rows below it stand for the others. */
+@media (max-width: 719px) {
+    .sim {
+        padding: 24px 16px 48px;
+    }
+
+    .sim h1 {
+        font-size: 26px;
+        line-height: 32px;
+    }
+
+    .sim-banner {
+        margin: 0;
+        font-size: 12px;
+        line-height: 18px;
+    }
+
+    .sim-wide {
+        display: none;
+    }
+
+    .sim-narrow {
+        display: inline;
+    }
+
+    /* Fourteen actions would push the app two screens down: each group becomes one row that scrolls sideways */
+    .sim-actions > div,
+    .sim-row {
+        flex-wrap: nowrap;
+        margin-inline: -16px;
+        padding-inline: 16px;
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+
+    .sim-row .sim-row {
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+    }
+
+    .sim-actions > div > *,
+    .sim-row > *,
+    .sim-row .sim-row > * {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    .sim-actions {
+        display: grid;
+        gap: 8px;
+    }
+
+    .sim-panes {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sim-pane:not(.is-active) {
+        display: none;
+    }
+
+    .sim-pane {
+        border: 0;
+        padding: 0;
+    }
+
+    .sim-time-row {
+        grid-template-columns: minmax(0, 1fr) 88px;
+        gap: 2px 8px;
+    }
+
+    .sim-time-name {
+        grid-column: 1 / -1;
+    }
+
+    .sim-time-row.is-axis .sim-time-name {
+        display: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .sim-action[aria-pressed='true'] {
+        border-width: 3px;
+    }
+
+    .sim-cap-unmeasured,
+    .sim-cap-band {
+        border: 1px dashed;
+    }
+}

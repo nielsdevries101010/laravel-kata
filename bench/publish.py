@@ -10,6 +10,7 @@ and `--source local` refuses to run there, so a run cannot be mislabelled by acc
 """
 import argparse
 import collections
+import hashlib
 import json
 import os
 import pathlib
@@ -49,9 +50,37 @@ def versions():
     }
 
 
+def processor():
+    """Chip, core count and memory: what a reader needs to place the numbers, and the simulator to scale them."""
+    if platform.system() == "Darwin":
+        cpu, memory = sh("sysctl", "-n", "machdep.cpu.brand_string"), sh("sysctl", "-n", "hw.memsize")
+    else:
+        cpu = next((line.split(":", 1)[1].strip() for line in pathlib.Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name")), None)
+        memory = int(pathlib.Path("/proc/meminfo").read_text().split()[1]) * 1024
+    return {"cpu": cpu, "cores": os.cpu_count(), "memory_gb": round(int(memory) / 2**30) if memory else None}
+
+
+def speed():
+    """Single-core speed of this host inside a one-CPU container, by the test Spare Cores publishes for cloud
+    instances (stress-ng, div16). The site's simulator scales the measurements to other machines with it."""
+    script = "apk add --no-cache stress-ng > /dev/null 2>&1 && stress-ng --version && for i in 1 2 3; do stress-ng --metrics --cpu 1 --cpu-method div16 -t 10 2>&1; done"
+    out = sh("docker", "run", "--rm", "--cpus", "1", "alpine:3", "sh", "-c", script) or ""
+    # The sixth figure of a metrics line is bogo ops per second of real time
+    scores = [float(line.split()[8]) for line in out.splitlines() if re.search(r"\] cpu +\d", line)]
+    version = re.search(r"version ([\d.]+)", out)
+    return {"stress_ng_div16": max(scores), "stress_ng": version.group(1) if version else None} if scores else {}
+
+
+def setup():
+    """Fingerprint of what the targets and the database were: runs are only comparable when it matches."""
+    # ponytail: read when publishing, not when the run starts; publish before changing these files
+    files = sorted([*(ROOT / "bench").glob("compose.*.yml"), ROOT / "bench/schema.sql", *(ROOT / "bench/php").iterdir()])
+    return hashlib.sha1(b"".join(path.read_bytes() for path in files)).hexdigest()[:8]
+
+
 def host(source):
-    # Deliberately generic: no hostname, user or path
-    info = {"os": platform.system(), "arch": platform.machine(), "docker": sh("docker", "version", "--format", "{{.Server.Version}}")}
+    # No hostname, user or path
+    info = {"os": platform.system(), "arch": platform.machine(), "docker": sh("docker", "version", "--format", "{{.Server.Version}}"), **processor(), **speed()}
     if source == "circleci":
         info["build_url"] = os.environ.get("CIRCLE_BUILD_URL")
     return info
@@ -65,7 +94,11 @@ def ramp_cell(rows, rates):
     held = [max((row for row in steps if row["sustained"]), key=lambda row: row["rate_target"], default=None) for steps in by_pass.values()]
     broke = [row for steps in by_pass.values() for row in steps if not row["sustained"]]
     best = [row["rate_target"] if row else 0 for row in held]
+    fastest = [min(sustained, key=lambda row: row["p50_ms"]) for steps in by_pass.values() if (sustained := [row for row in steps if row["sustained"]])]
     middle = lambda key, rows: round(statistics.median(row[key] for row in rows), 2) if rows else None
+    per_request = lambda key: (lambda costs: float(f"{statistics.median(costs):.4g}") if costs else None)(
+        [row[key] / 100 / row["rate_achieved"] for row in held if row and row.get(key) is not None and row["rate_achieved"]]
+    )
     return {
         **{key: rows[0][key] for key in ("target", "workload", "variant", "n")},
         "passes": len(by_pass),
@@ -78,6 +111,18 @@ def ramp_cell(rows, rates):
         "p50_ms": middle("p50_ms", [row for row in held if row]),
         "p95_ms": middle("p95_ms", [row for row in held if row]),
         "cpu_pct_at_limit": middle("cpu_pct", [row for row in broke if row.get("cpu_pct") is not None]),
+        # What a request costs: the target's CPU and the database's at the last rate that held
+        "cpu_pct_at_held": middle("cpu_pct", [row for row in held if row and row.get("cpu_pct") is not None]),
+        "db_cpu_pct_at_held": middle("db_cpu_pct", [row for row in held if row and row.get("db_cpu_pct") is not None]),
+        "db_cpu_pct_at_limit": middle("db_cpu_pct", [row for row in broke if row.get("db_cpu_pct") is not None]),
+        # CPU-seconds per request, per pass and then the median: passes can hold different steps, so the two medians above do not divide cleanly
+        "cpu_s_per_req": per_request("cpu_pct"),
+        "db_cpu_s_per_req": per_request("db_cpu_pct"),
+        # What came back at the first rate that did not hold: below max_rate means the target lost ground under overload
+        "rate_at_limit": middle("rate_achieved", broke),
+        # The fastest held step. Latency falls as the rate rises on these targets, so this is the best base figure
+        "p50_min_ms": middle("p50_ms", fastest),
+        "p95_at_min_ms": middle("p95_ms", fastest),
     }
 
 
@@ -148,6 +193,7 @@ def main():
         "commit": manifest.get("commit") or sh("git", "rev-parse", "--short", "HEAD"),
         "commit_dirty": manifest.get("commit_dirty", bool(sh("git", "status", "--porcelain", "--untracked-files=no"))),
         "host": host(args.source),
+        "setup": setup(),
         "settings": {
             **({"steps": rates} if ramp else {"rate": rates[0] or next(c["rate_target"] for c in cells if isinstance(c["rate_target"], int))}),
             "duration": duration,

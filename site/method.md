@@ -28,6 +28,8 @@ A spec file lists every workload, the allowed values of `n` and the expected out
 
 Before any timing, each target is asked for every workload, variant and `n`. If an output differs from the spec, that workload is skipped on that target and the other targets are still timed. No number is reported for a wrong answer.
 
+Write workloads use one scratch table. A request writes rows under an id of its own, reads its result back and deletes them, so concurrent requests never see each other's rows. The gate fails if a pass leaves a row behind.
+
 ## Four targets
 
 | Target | What it is |
@@ -46,7 +48,7 @@ All four:
 
 Rust and Go are told to use one worker thread, to match the CPU limit. No target runs entirely on its framework's defaults. [Findings](/findings#not-equal) lists every setting that differs.
 
-The database is the development stack's MySQL. It has no CPU limit, logs every statement and has the performance schema switched on, so it is slower than a production database would be.
+The database is a MySQL 8.4 of the benchmark's own, on its default settings and with no CPU limit. A Redis beside it is the cache store for every target.
 
 ## Load
 
@@ -54,7 +56,7 @@ Load comes from k6 using an open model: requests arrive at a fixed rate whether 
 
 A latency run offers each cell 50 requests per second for 8 seconds, three times, and reports the median pass. There is no separate warm-up: the gate's requests come first.
 
-One workload is the exception and uses a single client sending requests back to back. [Findings](/findings#php-fan-out) explains why.
+Two workloads are the exception and use a single client sending requests back to back: the fan-out, which PHP-FPM cannot survive at a fixed rate ([findings](/findings#php-fan-out)), and the walk through a whole table, which is too heavy to offer fifty times a second.
 
 Responses are requested uncompressed, because some servers compress by default.
 
@@ -68,7 +70,7 @@ A fixed rate shows how long one request takes. The ramp shows how many requests 
 - The target's CPU is sampled once, in the middle of every step. If a target stops keeping up while that sample is below 80% of its one CPU, something else gave out first: the database, a pool of connections or workers, or the load generator. Those cells are marked `†`.
 - A cell marked `≥` held the top step, so its ceiling is above what the ramp offered.
 
-The one-client workload is left out, because a ramp is a fixed arrival rate.
+The one-client workloads are left out, because a ramp is a fixed arrival rate.
 
 ## What gets recorded
 
@@ -82,11 +84,10 @@ Each run stores, beside the timings:
 ## Limits to keep in mind
 
 - **Local runs are relative.** Docker Desktop on a laptop adds noise, and the load generator and the database share the machine with the targets.
-- **The database is instrumented.** Statement logging and the performance schema are on. This matters most where the database is the limit, as on the naive N+1.
 - **Latency depends on the rate.** These targets answer faster when busier, so a latency figure holds for the rate it was measured at and no other.
 - **The dataset is small.** For some workloads the database round trip dominates.
 - **The frameworks are betas.** A number describes one version, not the framework.
-- **Not all defaults.** Pool sizes, worker threads and PHP's prepared statements are set by this project, not left at each framework's default.
+- **Not all defaults.** Pool sizes and worker threads are set by this project, not left at each framework's default.
 - **The load generator's version is not pinned or recorded yet.**
 
 ## Run it yourself

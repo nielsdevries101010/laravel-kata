@@ -39,6 +39,19 @@
     }
 }
 
+/* Seven links: measured to overflow at 768 to 797px and at 960 to 1001px without these two */
+@media (min-width: 768px) and (max-width: 859px) {
+    .VPNavBarMenu .VPNavBarMenuLink {
+        padding: 0 5px;
+    }
+}
+
+@media (min-width: 960px) and (max-width: 1039px) {
+    .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder {
+        display: none;
+    }
+}
+
 @media (min-width: 768px) and (max-width: 959px) {
     .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder {
         display: none;
@@ -448,4 +461,15 @@
     font-size: 12px;
     line-height: 20px;
     color: var(--vp-c-text-2);
+}
+
+/* A run from an older setup, still shown until its replacement is published */
+.lw-stale {
+    display: block;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--vp-c-warning-soft);
+    color: var(--vp-c-text-1);
+    font-weight: 600;
 }

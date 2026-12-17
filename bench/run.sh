@@ -61,8 +61,8 @@ for repeat in $(seq 1 "$REPEATS"); do
         for variant in a b; do
             for rate in "${RATES[@]}"; do
                 echo "run  $repeat/$REPEATS $name $workload/$variant @ $rate"
-                # Target CPU mid-step, to tell a saturated target from a saturated load generator
-                [ "$RAMP" = true ] && { sleep 3; docker stats --no-stream --format '{{.CPUPerc}}' "kata-bench-$name" > "$OUT/cpu.txt" 2>/dev/null || true; } < /dev/null &
+                # CPU of the target and of the database mid-step, to tell which of them, if either, was saturated
+                [ "$RAMP" = true ] && { sleep 3; docker stats --no-stream --format '{{.Name}} {{.CPUPerc}}' "kata-bench-$name" kata-bench-mysql > "$OUT/cpu.txt" 2>/dev/null || true; } < /dev/null &
                 row=$(docker run --rm --add-host=host.docker.internal:host-gateway -v "$PWD/bench/k6:/k6:ro" \
                     -e TARGET="$name" -e BASE_URL="http://host.docker.internal:$port" -e REPEAT="$repeat" \
                     -e WORKLOAD="$workload" -e VARIANT="$variant" -e N="$n" -e RATE="$rate" -e DURATION="$DURATION" -e VUS="${vus/-/}" \
@@ -70,8 +70,9 @@ for repeat in $(seq 1 "$REPEATS"); do
                 wait
 
                 if [ "$RAMP" = true ] && [ -n "$row" ]; then
-                    cpu=$(tr -d '%\n' < "$OUT/cpu.txt")
-                    row="${row%\}},\"cpu_pct\":${cpu:-null}}"
+                    cpu=$(awk -v name="kata-bench-$name" '$1 == name { print $2 + 0 }' "$OUT/cpu.txt")
+                    db=$(awk '$1 == "kata-bench-mysql" { print $2 + 0 }' "$OUT/cpu.txt")
+                    row="${row%\}},\"cpu_pct\":${cpu:-null},\"db_cpu_pct\":${db:-null}}"
                 fi
                 [ -n "$row" ] && echo "$row" >> "$OUT/results.jsonl"
 

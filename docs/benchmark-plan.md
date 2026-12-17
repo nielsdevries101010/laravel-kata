@@ -1,6 +1,6 @@
 # Laravel Kata as a PHP / Rust / Go benchmark
 
-Draft plan, 2026-12-16. Status: decisions in section 10 taken; eighteen workloads (twelve timed), four targets, the latency run and the throughput ramp are built. Sections 4 to 7 are the original proposal and differ from what was built where the later sections say so.
+Draft plan, 2026-12-16. Status: decisions in section 10 taken; twenty-seven workloads on four targets, the latency run, the throughput ramp and the site's simulator are built. Sections 4 to 7 are the original proposal and differ from what was built where the later sections say so.
 
 ## 1. Summary
 
@@ -188,7 +188,7 @@ bench/
   verify.py               equivalence gate: bench/verify.py http://localhost:<port>
   compose.db.yml          the benchmark's own MySQL and Redis
   seed.sh                 creates and seeds the `bench` database, then applies schema.sql
-  schema.sql              index on blogs.user_id and the scratch table for write workloads
+  schema.sql              index on blogs.user_id (the scratch table for write workloads is a kata migration)
   run.sh                  gates every target, then one k6 run per workload and variant
   k6/workload.js          fixed arrival rate scenario, JSON summary
   compose.php.yml         php-fpm (8101) and php-octane (8102)
@@ -325,7 +325,7 @@ Still open:
 
 ## 11. Status
 
-Updated 2026-12-17. All four targets pass `bench/verify.py` for all eighteen workloads (128 of 128 checks each). Six were added on 2026-12-17 and are not timed yet: `Eloquent.selectColumns`, `Eloquent.chunkVersusChunkById`, `Eloquent.findVersusFindMany`, `Eloquent.groupByVersusLoop`, `Eloquent.modelsVersusToBase` and `Php.inArrayVersusIsset`.
+Updated 2026-12-17. All four targets pass `bench/verify.py` for all twenty-seven workloads (191 checks each, including the empty scratch table). Nine more were added later the same day: four writes, `Cache.remember`, `Eloquent.withCount`, `Eloquent.nestedEagerLoading`, `Eloquent.getCollectionRelatedCount` and `Laravel.validation`. All twenty-seven are timed in the latency run of 2026-12-17 (`site/data/runs/2026-12-17-local-135057.json`).
 
 | Target | Port | Stack | Image |
 | --- | --- | --- | --- |
@@ -336,7 +336,7 @@ Updated 2026-12-17. All four targets pass `bench/verify.py` for all eighteen wor
 
 ```
 docker compose -f bench/compose.db.yml up -d            # once: the benchmark's own MySQL and Redis
-./bench/seed.sh                                         # once: the bench database, index and scratch table
+./bench/seed.sh                                         # once: the bench database and its index
 docker compose -f bench/compose.php.yml up -d --build
 docker compose -f bench/compose.rust.yml up -d --build
 docker compose -f bench/compose.go.yml up -d --build
@@ -418,9 +418,9 @@ Decisions taken are in section 10.
 ### Not done yet
 
 - Timing for the six newest workloads, and the ramp for every fixed-rate workload beyond the first four.
-- Open decisions on the pinned data: an index on `blogs.user_id` (each N+1 count query is a full scan without it), a fixed faker seed (text columns change on every reseed), and a scratch table for write workloads.
-- The dev MySQL logs every statement and has the performance schema on; a publishable run needs a plain one.
-- PHP runs with emulated prepares (`config/database.php`), which is not Laravel's default.
+- Decided and done on 2026-12-17: the benchmark has its own MySQL and Redis (`bench/compose.db.yml`), `blogs.user_id` is indexed (`bench/schema.sql`), the PHP targets use Laravel's default prepares, and write workloads use a scratch table clustered by `(run, position)`. Runs made before this are not comparable; run files carry a `setup` fingerprint and the site flags or drops runs from an older one.
+- A new ramp on this setup over the fourteen workloads the simulator uses, with MySQL's CPU per step.
+- Still open on the data: a fixed faker seed (text columns change on every reseed).
 - MySQL's CPU recorded per ramp step. It was only probed by hand.
 - The database and load generator on a separate machine from the targets.
 - Reporting each workload net of the target's ping time.

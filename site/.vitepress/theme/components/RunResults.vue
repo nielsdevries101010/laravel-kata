@@ -174,6 +174,9 @@ const memory = targets
                         {{ passes === 1 ? 'Single pass.' : `Median of ${passes} passes.` }}
                         {{ ramp ? 'Higher is better.' : 'Lower is better.' }}
                     </span>
+                    <span v-if="run.stale" class="lw-stale">
+                        This run predates a change to the benchmark setup. Its figures cannot be compared with the newer run on this page.
+                    </span>
                 </caption>
                 <thead>
                     <tr>

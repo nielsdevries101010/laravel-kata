@@ -71,6 +71,7 @@ export default defineConfig({
         logo: '/favicon.svg',
         nav: [
             { text: 'Results', link: '/results' },
+            { text: 'Simulator', link: '/simulator' },
             { text: 'Findings', link: '/findings' },
             { text: 'Workloads', link: '/workloads' },
             { text: 'Method', link: '/method' },
@@ -82,6 +83,7 @@ export default defineConfig({
                 text: 'The benchmark',
                 items: [
                     { text: 'Results', link: '/results' },
+                    { text: 'Simulator', link: '/simulator' },
                     { text: 'Findings', link: '/findings' },
                     { text: 'Workloads', link: '/workloads' },
                     { text: 'Method', link: '/method' },

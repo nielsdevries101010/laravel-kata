@@ -6,7 +6,7 @@ import { data as runs } from '../runs.data'
 const WORKLOAD = 'Eloquent.eagerLoading'
 const KIND_LABEL = { smoke: 'Smoke run, not a result', result: 'Result' }
 
-const run = runs.find((candidate) => candidate.mode === 'ramp')
+const run = runs.find((candidate) => candidate.mode === 'ramp' && !candidate.stale)
 const cells = run?.cells.filter((cell) => cell.workload === WORKLOAD) ?? []
 const groups = [
     { title: 'Naive: one query per row', cells: cells.filter((cell) => cell.variant === 'a') },

@@ -11,6 +11,9 @@ hero:
       text: See the latest runs
       link: /results
     - theme: alt
+      text: Try the simulator
+      link: /simulator
+    - theme: alt
       text: How it works
       link: /method
     - theme: alt
