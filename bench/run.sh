@@ -18,7 +18,7 @@ cd "$(dirname "$0")/.."
 RATE="${1:-50}"
 DURATION="${2:-8s}"
 REPEATS="${3:-1}"
-[ "$RATE" = ramp ] && RATE="10 25 50 100 200 400 800 1200 1600 2400 3200 4800 6400 9600 12800"
+[ "$RATE" = ramp ] && RATE="25 50 100 150 200 300 400 600 800 1200 1600 2400 3200 4800 6400 9600 12800"
 RATES=($RATE)
 RAMP=$([ "${#RATES[@]}" -gt 1 ] && echo true || echo false)
 TARGETS=("php-fpm=8101" "php-octane=8102" "rust=8103" "go=8104")
@@ -75,6 +75,8 @@ for repeat in $(seq 1 "$REPEATS"); do
                     # ponytail: durations in whole seconds only. A step this late means the machine was suspended under it
                     [ $(($(date +%s) - started)) -le $((${DURATION%s} + 60)) ] && break
                     echo "suspended during $workload/$variant @ $rate, measuring it again"
+                    # A closed laptop wakes for seconds every hour. Nothing measured then is worth keeping, so wait for the lid
+                    while ioreg -r -k AppleClamshellState 2> /dev/null | grep -q '"AppleClamshellState" = Yes'; do sleep 5; done
                     curl -sf -o /dev/null --retry 10 --retry-delay 2 --retry-all-errors --max-time 10 "http://localhost:$port/api/bench/Bench.ping/a?n=1" || true
                 done
                 [ -n "$row" ] && row="${row%\}},\"at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"

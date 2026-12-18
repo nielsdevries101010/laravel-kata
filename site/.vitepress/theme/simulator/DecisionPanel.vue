@@ -58,7 +58,9 @@ const grid = computed(() => {
     let verdict = ''
     if (start.score && moved.score && fixed.score && start.kind === moved.kind && start.kind === fixed.kind) {
         const measure = { limit: 'modelled capacity', held: "the rate held on the bench's one CPU, which is a step on a ladder", speed: 'the speed of one request' }[start.kind as 'limit']
-        verdict = `On these figures, by ${measure}: fixing the code on ${STACK_LABEL[start.stack]} gives about ${times(fixed.score / start.score)}, and taking the naive code to ${STACK_LABEL[other]} about ${times(moved.score / start.score)}.`
+        // The optimised code is not always the better one by this measure, so the sentence does not assume a gain
+        const move = (ratio: number) => (ratio >= 1.1 ? `gives about ${times(ratio)}` : ratio > 0.9 ? 'changes little' : `lowers it to about ${times(ratio)}`)
+        verdict = `On these figures, by ${measure}: the optimised code on ${STACK_LABEL[start.stack]} ${move(fixed.score / start.score)}, and taking the naive code to ${STACK_LABEL[other]} ${move(moved.score / start.score)}.`
     }
 
     return { stacks: [first.pane.stack, other], cells, verdict }

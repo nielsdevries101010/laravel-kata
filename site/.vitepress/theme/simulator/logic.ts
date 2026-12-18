@@ -291,6 +291,8 @@ export const money = (dollars: number) => `$${count(dollars)}`
 
 export function duration(seconds: number): string {
     const ms = sig(seconds * 1000)
+    // One CPU sample a step cannot tell a few microseconds a request from an idle server
+    if (ms > 0 && ms < 0.01) return 'under 0.01 ms'
 
     return ms >= 1000 ? `${group(sig(seconds))} s` : `${group(ms)} ms`
 }

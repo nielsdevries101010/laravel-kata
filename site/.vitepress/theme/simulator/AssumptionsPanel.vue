@@ -26,7 +26,7 @@ const reset = () => {
     for (const item of ASSUMPTIONS) state.assumptions[item.key] = item.default
 }
 // Only what moves the figure is ranked. Null where the data supports no capacity to move.
-const ranking = computed(() => sim.ranking.value.filter((entry) => entry.spread))
+const ranking = computed(() => sim.ranking.value.filter((entry) => entry.spread && count(entry.low!) !== count(entry.high!)))
 const first = computed(() => sim.views.value[0])
 </script>
 
