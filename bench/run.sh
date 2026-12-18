@@ -31,6 +31,8 @@ for name, definition in json.load(open('bench/workloads.json'))['workloads'].ite
         print(name, definition.get('bench_n', 100), definition.get('bench_vus', '-'))")
 OUT="storage/app/laravel-kata/bench-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT"
+# A sleeping laptop freezes the run mid-step. Keep it awake while this script lives (macOS; a closed lid still wins)
+command -v caffeinate > /dev/null && (caffeinate -is -w $$ &)
 
 # What produced these numbers, recorded at run time and carried to the site by bench/publish.py
 DIRTY=$([ -n "$(git status --porcelain --untracked-files=no)" ] && echo true || echo false)
@@ -60,14 +62,22 @@ for repeat in $(seq 1 "$REPEATS"); do
 
         for variant in a b; do
             for rate in "${RATES[@]}"; do
-                echo "run  $repeat/$REPEATS $name $workload/$variant @ $rate"
-                # CPU of the target and of the database mid-step, to tell which of them, if either, was saturated
-                [ "$RAMP" = true ] && { sleep 3; docker stats --no-stream --format '{{.Name}} {{.CPUPerc}}' "kata-bench-$name" kata-bench-mysql > "$OUT/cpu.txt" 2>/dev/null || true; } < /dev/null &
-                row=$(docker run --rm --add-host=host.docker.internal:host-gateway -v "$PWD/bench/k6:/k6:ro" \
-                    -e TARGET="$name" -e BASE_URL="http://host.docker.internal:$port" -e REPEAT="$repeat" \
-                    -e WORKLOAD="$workload" -e VARIANT="$variant" -e N="$n" -e RATE="$rate" -e DURATION="$DURATION" -e VUS="${vus/-/}" \
-                    grafana/k6 run --quiet /k6/workload.js 2>/dev/null < /dev/null | grep '^{' || true)
-                wait
+                while :; do
+                    started=$(date +%s)
+                    echo "run  $repeat/$REPEATS $name $workload/$variant @ $rate"
+                    # CPU of the target and of the database mid-step, to tell which of them, if either, was saturated
+                    [ "$RAMP" = true ] && { sleep 3; docker stats --no-stream --format '{{.Name}} {{.CPUPerc}}' "kata-bench-$name" kata-bench-mysql > "$OUT/cpu.txt" 2>/dev/null || true; } < /dev/null &
+                    row=$(docker run --rm --add-host=host.docker.internal:host-gateway -v "$PWD/bench/k6:/k6:ro" \
+                        -e TARGET="$name" -e BASE_URL="http://host.docker.internal:$port" -e REPEAT="$repeat" \
+                        -e WORKLOAD="$workload" -e VARIANT="$variant" -e N="$n" -e RATE="$rate" -e DURATION="$DURATION" -e VUS="${vus/-/}" \
+                        grafana/k6 run --quiet /k6/workload.js 2>/dev/null < /dev/null | grep '^{' || true)
+                    wait
+                    # ponytail: durations in whole seconds only. A step this late means the machine was suspended under it
+                    [ $(($(date +%s) - started)) -le $((${DURATION%s} + 60)) ] && break
+                    echo "suspended during $workload/$variant @ $rate, measuring it again"
+                    curl -sf -o /dev/null --retry 10 --retry-delay 2 --retry-all-errors --max-time 10 "http://localhost:$port/api/bench/Bench.ping/a?n=1" || true
+                done
+                [ -n "$row" ] && row="${row%\}},\"at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
 
                 if [ "$RAMP" = true ] && [ -n "$row" ]; then
                     cpu=$(awk -v name="kata-bench-$name" '$1 == name { print $2 + 0 }' "$OUT/cpu.txt")
